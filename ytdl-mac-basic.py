@@ -4,10 +4,10 @@
 # dependencies = ["yt-dlp[default]"]
 # ///
 """
-ytdl — Téléchargeur de vidéos YouTube navigable au clavier (usage personnel).
+ytdl-mac-basic — Téléchargeur de vidéos YouTube navigable au clavier (usage personnel).
 
-Utilisation interactive :   ./ytdl.py            (ou ./ytdl.py <url>)
-Utilisation en ligne :      ./ytdl.py <url> --direct [--format audio-mp3] [-o ~/Movies]
+Utilisation interactive :   ./ytdl-mac-basic.py            (ou ./ytdl-mac-basic.py <url>)
+Utilisation en ligne :      ./ytdl-mac-basic.py <url> --direct [--format audio-mp3] [-o ~/Movies]
 
 Touches :
   ↑ / ↓ / Tab   changer de champ
@@ -19,7 +19,7 @@ Touches :
   Échap         annuler le téléchargement en cours / quitter
   Ctrl-C        quitter
 
-Dépendances (voir README.md, vérifiables avec ./ytdl.py --check) :
+Dépendances (voir README.md, vérifiables avec ./ytdl-mac-basic.py --check) :
   Python   yt-dlp[default]   installé automatiquement par uv (bloc « script » ci-dessus)
   Système  uv                exécute le script et gère les paquets Python
            ffmpeg + ffprobe  fusion audio/vidéo et conversion MP3/M4A
@@ -42,8 +42,8 @@ from dataclasses import dataclass, field
 try:
     import yt_dlp
 except ImportError:
-    sys.exit("yt-dlp introuvable : lance le script via uv (./ytdl.py ou "
-             "uv run --script ytdl.py), pas avec python3 directement.")
+    sys.exit("yt-dlp introuvable : lance le script via uv (./ytdl-mac-basic.py ou "
+             "uv run --script ytdl-mac-basic.py), pas avec python3 directement.")
 
 # --------------------------------------------------------------------------- #
 #  Formats proposés
@@ -83,6 +83,7 @@ FORMATS = [
 ]
 FORMAT_KEYS = [f[0] for f in FORMATS]
 
+APP_NAME = "ytdl-mac-basic"
 DEFAULT_DIR = "~/Downloads"
 
 FIELD_URL, FIELD_FORMAT, FIELD_DIR, FIELD_BUTTON = range(4)
@@ -181,7 +182,7 @@ def check_system_deps() -> list:
 
 
 def print_deps_report(report) -> bool:
-    print("Dépendances système de ytdl :\n")
+    print("Dépendances système de ytdl-mac-basic :\n")
     for name, found, role, hint in report:
         if found:
             print(f"  ✓ {name:<18} {role}  ({shutil.which(found)})")
@@ -394,8 +395,8 @@ def draw(stdscr, st: State):
     h, w = stdscr.getmaxyx()
     cursor_yx = None
 
-    put(stdscr, 0, 2, "ytdl", curses.A_BOLD | C(5))
-    put(stdscr, 0, 7, "— téléchargeur YouTube", curses.A_DIM)
+    put(stdscr, 0, 2, APP_NAME, curses.A_BOLD | C(5))
+    put(stdscr, 0, 3 + len(APP_NAME), "— téléchargeur YouTube", curses.A_DIM)
     put(stdscr, 1, 2, "─" * max(0, min(w - 4, 70)), curses.A_DIM)
 
     label_w = 12
