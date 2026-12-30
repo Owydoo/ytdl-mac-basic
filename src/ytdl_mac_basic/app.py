@@ -35,7 +35,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import __version__
-from .deps import (all_ok, check_system_deps, js_runtimes, print_deps_report,
+from .deps import (all_ok, check_deps, js_runtimes, print_deps_report,
                    stale_ytdlp_hint, ytdlp_version)
 from .errors import explain_error
 from .i18n import detect_language, set_language, t
@@ -872,7 +872,7 @@ def main():
     fmt_index = FORMAT_KEYS.index(args.format)
 
     setup_logging()
-    report = check_system_deps()
+    report = check_deps()
     logger.info("start: ytdl-mac-basic %s, yt-dlp %s, %s", __version__, ytdlp_version(),
                 "; ".join(f"{d.name}={'ok' if d.ok else 'missing'} {d.detail}".strip()
                           for d in report))
