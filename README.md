@@ -35,7 +35,7 @@ The tool never installs these. It checks that they actually run at startup, and 
 | `ffmpeg` + `ffprobe` | merges audio and video, converts to MP3/M4A | `brew install ffmpeg` |
 | `deno` ≥ 2.3 or `node` ≥ 22 | JavaScript runtime YouTube requires (any one of them; older versions are ignored by yt-dlp) | `brew install deno` |
 
-Check everything at once:
+Check everything at once, Python dependencies and yt-dlp's age included:
 
 ```sh
 ytdl-mac-basic --check

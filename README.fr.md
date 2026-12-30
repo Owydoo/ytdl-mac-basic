@@ -35,7 +35,7 @@ L'outil ne les installe jamais. Il vérifie au démarrage qu'elles se lancent vr
 | `ffmpeg` + `ffprobe` | fusion audio/vidéo, conversion MP3/M4A | `brew install ffmpeg` |
 | `deno` ≥ 2.3 ou `node` ≥ 22 | moteur JavaScript exigé par YouTube (l'un des deux suffit ; yt-dlp ignore les versions plus anciennes) | `brew install deno` |
 
-Pour tout vérifier d'un coup :
+Pour tout vérifier d'un coup, dépendances Python et âge de yt-dlp compris :
 
 ```sh
 ytdl-mac-basic --check

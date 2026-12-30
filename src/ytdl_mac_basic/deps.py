@@ -1,11 +1,15 @@
-"""System dependency checks (ffmpeg, ffprobe, JavaScript runtime).
+"""Dependency checks.
 
-They are never installed by the tool: it checks at startup that they actually
-run, and explains how to install them otherwise.
+System dependencies (ffmpeg, ffprobe, JavaScript runtime) are never installed
+by the tool: it checks at startup that they actually run, and explains how to
+install them otherwise. Python dependencies (yt-dlp, yt-dlp-ejs) are installed
+by uv; they are checked too, since a broken or old install is a common cause
+of failures.
 """
 
 import datetime
 import functools
+import importlib.metadata
 import re
 import shutil
 import subprocess
@@ -21,6 +25,7 @@ class DepStatus:
     ok: bool
     detail: str = ""  # path / version when ok, the problem otherwise
     hint: str = ""    # how to fix it when not ok
+    group: str = "system"  # "system" or "python"
 
 
 def _runs(exe: str) -> bool:
@@ -134,6 +139,7 @@ def _check_js() -> DepStatus:
 # suggest an update whenever something fails.
 STALE_AFTER_DAYS = 60
 UPGRADE_CMD = "uv tool upgrade ytdl-mac-basic"
+REINSTALL_CMD = "uv tool install --reinstall git+https://github.com/Owydoo/ytdl-mac-basic"
 
 
 def ytdlp_version() -> str:
@@ -175,11 +181,35 @@ def _check_binary(exe: str, role_key: str, install_cmd: str) -> DepStatus:
     return DepStatus(exe, t(role_key), False, hint=hint)
 
 
-def check_system_deps() -> list:
+def _package_version(name: str):
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def check_python_deps() -> list:
+    deps = []
+    version = _package_version("yt-dlp")
+    age = ytdlp_age_days()
+    if version:
+        detail = version + (f"  ({t('dep_age', days=age)})" if age is not None else "")
+        deps.append(DepStatus("yt-dlp", t("dep_ytdlp"), True, detail, group="python"))
+    else:
+        deps.append(DepStatus("yt-dlp", t("dep_ytdlp"), False, hint=REINSTALL_CMD,
+                              group="python"))
+    ejs = _package_version("yt-dlp-ejs")
+    deps.append(DepStatus("yt-dlp-ejs", t("dep_ejs"), bool(ejs), ejs or "",
+                          "" if ejs else REINSTALL_CMD, group="python"))
+    return deps
+
+
+def check_deps() -> list:
     return [
         _check_binary("ffmpeg", "dep_ffmpeg", "brew install ffmpeg"),
         _check_binary("ffprobe", "dep_ffprobe", "brew install ffmpeg"),
         _check_js(),
+        *check_python_deps(),
     ]
 
 
@@ -188,18 +218,25 @@ def all_ok(report) -> bool:
 
 
 def print_deps_report(report) -> bool:
-    print(t("dep_header"))
-    for d in report:
-        if d.ok:
-            print(f"  ✓ {d.name:<18} {d.role}  {d.detail}")
-        else:
-            print(f"  ✗ {d.name:<18} {d.role}")
-            if d.detail:
-                print(f"      {d.detail}")
-            print(f"      → {d.hint}")
+    for group, header in (("system", "dep_header"), ("python", "dep_header_python")):
+        print(t(header))
+        for d in (d for d in report if d.group == group):
+            _print_dep(d)
+        if group == "system":
+            print()
     ok = all_ok(report)
     print(t("dep_ok") if ok else t("dep_missing"))
     stale = stale_ytdlp_hint()
     if stale:
         print("\n⚠ " + stale)
     return ok
+
+
+def _print_dep(d: DepStatus):
+    if d.ok:
+        print(f"  ✓ {d.name:<18} {d.role}  {d.detail}")
+    else:
+        print(f"  ✗ {d.name:<18} {d.role}")
+        if d.detail:
+            print(f"      {d.detail}")
+        print(f"      → {d.hint}")
