@@ -326,6 +326,13 @@ class ProfileInfo:
     total_bytes: float | None
 
 
+@dataclass
+class VideoMeta:
+    title: str
+    channel: str
+    duration: float | None
+
+
 class SilentLogger:
     def debug(self, msg):
         pass
@@ -340,14 +347,20 @@ def _stream_size(f: dict, duration) -> float | None:
     return size
 
 
-def probe_profiles(url: str) -> dict:
+def probe_profiles(url: str) -> tuple:
     """Fetch the video's metadata once, then let yt-dlp pick a format for every
-    profile locally. Returns {profile key: ProfileInfo}. Nothing is downloaded."""
+    profile locally. Returns (VideoMeta, {profile key: ProfileInfo}).
+    Nothing is downloaded."""
     base = {"quiet": True, "no_warnings": True, "noplaylist": True,
             "js_runtimes": js_runtimes(), "logger": SilentLogger()}
     with yt_dlp.YoutubeDL(base) as ydl:
         info = ydl.extract_info(url, download=False, process=False)
+    if info.get("_type", "video") != "video":
+        raise ValueError("not a single video")  # e.g. a playlist-only URL
     duration = info.get("duration")
+    meta = VideoMeta(title=info.get("title") or "",
+                     channel=info.get("channel") or info.get("uploader") or "",
+                     duration=duration)
     results = {}
     for key, opts in FORMATS:
         with yt_dlp.YoutubeDL({**base, **opts}) as ydl:
@@ -362,7 +375,7 @@ def probe_profiles(url: str) -> dict:
             height=height, fps=chosen.get("fps"),
             bytes_per_sec=(total / duration) if total and duration else None,
             total_bytes=total)
-    return results
+    return meta, results
 
 
 def resolution_text(height, fps=None) -> str:
@@ -457,6 +470,7 @@ class State:
     # Quality preview for the URL in the field (filled by a background thread)
     probe_url: str = ""          # URL the current/last probe was started for
     probe: dict | None = None    # {profile key: ProfileInfo} for probe_url
+    probe_meta: VideoMeta | None = None
     probing: bool = False
     probe_failed: bool = False
     url_edited_at: float = 0.0
@@ -517,6 +531,23 @@ def draw(stdscr, st: State):
         cpos = 0
     if st.focus == FIELD_URL:
         cursor_yx = (y, field_x + cpos)
+    # Video title, channel and duration (from the background analysis)
+    same_url = bool(st.url.text) and st.probe_url == st.current_url()
+    if same_url and st.probing:
+        put(stdscr, y + 1, field_x + 2, t("info_probing"), curses.A_DIM)
+    elif same_url and st.probe_failed:
+        put(stdscr, y + 1, field_x + 2, t("info_probe_failed"), color(1))
+    elif same_url and st.probe_meta:
+        meta = st.probe_meta
+        details = " · ".join(x for x in (
+            meta.channel, human_time(meta.duration) if meta.duration else "") if x)
+        title = meta.title
+        room = w - (field_x + 2) - (len(details) + 2 if details else 0) - 1
+        if len(title) > room:  # shorten the title so channel and duration stay visible
+            title = title[:max(1, room - 1)] + "…"
+        put(stdscr, y + 1, field_x + 2, title, curses.A_BOLD)
+        if details:
+            put(stdscr, y + 1, field_x + 2 + len(title), "  " + details, curses.A_DIM)
 
     # Format
     y = 5
@@ -526,16 +557,8 @@ def draw(stdscr, st: State):
         put(stdscr, y, field_x, f"◂ {label} ▸", color(2) | curses.A_BOLD)
     else:
         put(stdscr, y, field_x, f"  {label}")
-    key = FORMATS[st.fmt_index][0]
-    same_url = st.probe_url == st.current_url()
-    if st.probing and same_url:
-        put(stdscr, y + 1, field_x + 2, t("info_probing"), curses.A_DIM)
-    else:
-        probe = st.probe if same_url else None
-        text, exact = quality_line(key, probe)
-        if st.probe_failed and same_url:
-            text += "  " + t("info_probe_failed")
-        put(stdscr, y + 1, field_x + 2, text, color(4) if exact else curses.A_DIM)
+    text, exact = quality_line(FORMATS[st.fmt_index][0], st.probe if same_url else None)
+    put(stdscr, y + 1, field_x + 2, text, color(4) if exact else curses.A_DIM)
 
     # Folder
     y = 7
@@ -644,15 +667,16 @@ def maybe_start_probe(st: State):
     if (st.probing or not looks_like_youtube(url) or url == st.probe_url
             or time.monotonic() - st.url_edited_at < PROBE_DELAY):
         return
-    st.probe_url, st.probe, st.probe_failed, st.probing = url, None, False, True
+    st.probe_url, st.probe, st.probe_meta = url, None, None
+    st.probe_failed, st.probing = False, True
 
     def work():
         try:
-            result, failed = probe_profiles(url), False
+            (meta, result), failed = probe_profiles(url), False
         except Exception:
-            result, failed = None, True
+            meta, result, failed = None, None, True
         if st.probe_url == url:  # ignore results for a URL that was replaced
-            st.probe, st.probe_failed = result, failed
+            st.probe_meta, st.probe, st.probe_failed = meta, result, failed
         st.probing = False
 
     threading.Thread(target=work, daemon=True).start()

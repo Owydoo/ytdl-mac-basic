@@ -46,8 +46,8 @@ STRINGS = {
     "info_exact": {"en": "(this video)", "fr": "(cette vidéo)"},
     "info_typical": {"en": "(typical)", "fr": "(typique)"},
     "info_probing": {"en": "Analysing the video…", "fr": "Analyse de la vidéo…"},
-    "info_probe_failed": {"en": "— could not analyse this URL",
-                          "fr": "— analyse de l'URL impossible"},
+    "info_probe_failed": {"en": "Could not analyse this URL (you can still try to download it)",
+                          "fr": "Analyse de l'URL impossible (tu peux quand même tenter le téléchargement)"},
 
     # Download status
     "st_preparing": {"en": "Preparing…", "fr": "Préparation…"},

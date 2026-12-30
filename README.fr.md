@@ -11,6 +11,7 @@ C'est volontairement une petite interface au-dessus de [yt-dlp](https://github.c
 - Interface dans le terminal entièrement au clavier, avec barre de progression en direct (vitesse, temps restant)
 - Six formats : meilleure qualité, 1080p, 720p ou 480p en MP4, audio seul en MP3 ou M4A
 - Aperçu de chaque format avant de télécharger : résolution, taille par seconde et taille totale, calculées sur la vidéo elle-même dès qu'une URL est saisie (valeurs typiques sinon)
+- Titre, chaîne et durée de la vidéo affichés dès que l'URL est saisie, pour vérifier que c'est la bonne
 - URL préremplie quand un lien YouTube est déjà dans le presse-papiers
 - Ouverture du dossier de destination dans le Finder avec Ctrl-O
 - Mode direct sans interface, pour les scripts
