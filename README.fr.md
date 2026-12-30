@@ -99,7 +99,7 @@ Les fichiers sont nommés `Titre [identifiant].ext`. Si l'URL pointe vers une vi
 
 ## Mise à jour
 
-YouTube change souvent, et yt-dlp suit avec des versions fréquentes. Si les téléchargements échouent, commence par mettre à jour :
+YouTube change souvent, et yt-dlp suit avec des versions fréquentes. Si les téléchargements échouent, commence par mettre à jour. L'outil te le rappelle quand son yt-dlp a plus de deux mois et qu'un téléchargement échoue :
 
 ```sh
 uv tool upgrade ytdl-mac-basic

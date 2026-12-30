@@ -4,6 +4,7 @@ They are never installed by the tool: it checks at startup that they actually
 run, and explains how to install them otherwise.
 """
 
+import datetime
 import functools
 import re
 import shutil
@@ -126,6 +127,43 @@ def _check_js() -> DepStatus:
 
 
 # --------------------------------------------------------------------------- #
+#  yt-dlp freshness
+# --------------------------------------------------------------------------- #
+
+# YouTube changes often and old yt-dlp releases stop working: past this age,
+# suggest an update whenever something fails.
+STALE_AFTER_DAYS = 60
+UPGRADE_CMD = "uv tool upgrade ytdl-mac-basic"
+
+
+def ytdlp_version() -> str:
+    try:
+        from yt_dlp.version import __version__
+        return __version__
+    except Exception:
+        return "?"
+
+
+def ytdlp_age_days(today=None):
+    """yt-dlp versions are release dates (YYYY.MM.DD[.N]): return the age in days,
+    or None if the version cannot be parsed."""
+    try:
+        y, m, d = (int(x) for x in ytdlp_version().split(".")[:3])
+        released = datetime.date(y, m, d)
+    except Exception:
+        return None
+    return ((today or datetime.date.today()) - released).days
+
+
+def stale_ytdlp_hint(today=None):
+    """Advice to update yt-dlp when it is old, else None."""
+    age = ytdlp_age_days(today)
+    if age is None or age <= STALE_AFTER_DAYS:
+        return None
+    return t("ytdlp_stale", version=ytdlp_version(), days=age, cmd=UPGRADE_CMD)
+
+
+# --------------------------------------------------------------------------- #
 #  Report
 # --------------------------------------------------------------------------- #
 
@@ -161,4 +199,7 @@ def print_deps_report(report) -> bool:
             print(f"      → {d.hint}")
     ok = all_ok(report)
     print(t("dep_ok") if ok else t("dep_missing"))
+    stale = stale_ytdlp_hint()
+    if stale:
+        print("\n⚠ " + stale)
     return ok
