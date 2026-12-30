@@ -99,7 +99,7 @@ Files are named `Title [video id].ext`. When a URL points to a video inside a pl
 
 ## Updating
 
-YouTube changes often, and yt-dlp follows with frequent releases. If downloads start failing, update first:
+YouTube changes often, and yt-dlp follows with frequent releases. If downloads start failing, update first. The tool reminds you when its yt-dlp is more than two months old and something fails:
 
 ```sh
 uv tool upgrade ytdl-mac-basic

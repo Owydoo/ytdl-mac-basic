@@ -88,6 +88,8 @@ STRINGS = {
                     "fr": "{exe} {version} est trop ancien (yt-dlp exige {min} ou plus récent)"},
     "dep_too_old_hint": {"en": "update {exe} to {min} or later, or install Deno: brew install deno",
                          "fr": "mets à jour {exe} en {min} ou plus, ou installe Deno : brew install deno"},
+    "ytdlp_stale": {"en": "yt-dlp {version} is {days} days old and may no longer work with YouTube: {cmd}",
+                    "fr": "yt-dlp {version} date de {days} jours et ne marche peut-être plus avec YouTube : {cmd}"},
     "dep_header": {"en": "ytdl-mac-basic system dependencies:\n",
                    "fr": "Dépendances système de ytdl-mac-basic :\n"},
     "dep_ok": {"en": "\nAll set.", "fr": "\nTout est prêt."},
