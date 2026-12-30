@@ -1,26 +1,25 @@
 """
-ytdl-mac-basic — Téléchargeur de vidéos YouTube navigable au clavier (usage personnel).
+ytdl-mac-basic — a minimal, keyboard-driven YouTube downloader for the macOS terminal.
 
-Utilisation interactive :   ytdl-mac-basic            (ou ytdl-mac-basic <url>)
-Utilisation en ligne :      ytdl-mac-basic <url> --direct [--format audio-mp3] [-o ~/Movies]
+Interactive:   ytdl-mac-basic            (or ytdl-mac-basic <url>)
+Direct:        ytdl-mac-basic <url> --direct [--format audio-mp3] [-o ~/Movies]
 
-Touches :
-  ↑ / ↓ / Tab   changer de champ
-  ← / →         déplacer le curseur (texte) ou changer le format
-  (taper)       saisir / coller (Cmd+V) l'URL ou le dossier
-  Ctrl-U        effacer le champ
-  Entrée        lancer le téléchargement
-  Ctrl-O        ouvrir le dossier de destination dans le Finder
-  Échap         annuler le téléchargement en cours / quitter
-  Ctrl-C        quitter
+Keys:
+  ↑ / ↓ / Tab   move between fields
+  ← / →         move the text cursor, or change the format
+  (type)        type / paste (Cmd+V) the URL or the folder
+  Ctrl-U        clear the field
+  Enter         start the download
+  Ctrl-O        open the destination folder in Finder
+  Esc           cancel the running download / quit
+  Ctrl-C        quit
 
-Dépendances (voir README.md, vérifiables avec ytdl-mac-basic --check) :
-  Python   yt-dlp[default]   déclaré dans pyproject.toml, installé par uv
-  Système  uv                exécute le script et gère les paquets Python
-           ffmpeg + ffprobe  fusion audio/vidéo et conversion MP3/M4A
-           deno ou node      moteur JavaScript exigé par YouTube
-Les dépendances système ne sont jamais installées par le script : il vérifie au
-démarrage qu'elles fonctionnent et indique sinon comment les installer.
+Dependencies (see README.md, check them with ytdl-mac-basic --check):
+  Python   yt-dlp[default]   declared in pyproject.toml, installed by uv
+  System   ffmpeg + ffprobe  merges audio/video, converts to MP3/M4A
+           deno or node      JavaScript runtime required by YouTube
+System dependencies are never installed by the tool: it checks at startup that
+they actually run, and explains how to install them otherwise.
 """
 
 import argparse
@@ -34,49 +33,42 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from .i18n import detect_language, set_language, t
+
 try:
     import yt_dlp
 except ImportError:
-    sys.exit("yt-dlp introuvable : installe l'outil avec uv (uv tool install .) "
-             "ou lance-le avec uv run ytdl-mac-basic.")
+    set_language(detect_language())
+    sys.exit(t("no_ytdlp"))
 
 # --------------------------------------------------------------------------- #
-#  Formats proposés
+#  Formats
 # --------------------------------------------------------------------------- #
+
+_MP4_SORT = ["res", "fps", "vcodec:h264", "ext:mp4:m4a"]
 
 FORMATS = [
-    # (clé, libellé, options yt-dlp)
-    ("best", "Vidéo — meilleure qualité (MP4)", {
-        "format": "bv*+ba/b",
-        "format_sort": ["res", "fps", "vcodec:h264", "ext:mp4:m4a"],
-        "merge_output_format": "mp4",
-    }),
-    ("1080", "Vidéo — 1080p max (MP4)", {
-        "format": "bv*[height<=1080]+ba/b[height<=1080]/b",
-        "format_sort": ["res", "fps", "vcodec:h264", "ext:mp4:m4a"],
-        "merge_output_format": "mp4",
-    }),
-    ("720", "Vidéo — 720p max (MP4)", {
-        "format": "bv*[height<=720]+ba/b[height<=720]/b",
-        "format_sort": ["res", "fps", "vcodec:h264", "ext:mp4:m4a"],
-        "merge_output_format": "mp4",
-    }),
-    ("480", "Vidéo — 480p max (MP4, léger)", {
-        "format": "bv*[height<=480]+ba/b[height<=480]/b",
-        "format_sort": ["res", "fps", "vcodec:h264", "ext:mp4:m4a"],
-        "merge_output_format": "mp4",
-    }),
-    ("audio-mp3", "Audio seul — MP3 192 kb/s", {
-        "format": "ba/b",
-        "postprocessors": [{"key": "FFmpegExtractAudio",
-                            "preferredcodec": "mp3", "preferredquality": "192"}],
-    }),
-    ("audio-m4a", "Audio seul — M4A (sans réencodage)", {
-        "format": "ba[ext=m4a]/ba/b",
-        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}],
-    }),
+    # (key, yt-dlp options); the label comes from i18n ("fmt_<key>")
+    ("best", {"format": "bv*+ba/b", "format_sort": _MP4_SORT,
+              "merge_output_format": "mp4"}),
+    ("1080", {"format": "bv*[height<=1080]+ba/b[height<=1080]/b", "format_sort": _MP4_SORT,
+              "merge_output_format": "mp4"}),
+    ("720", {"format": "bv*[height<=720]+ba/b[height<=720]/b", "format_sort": _MP4_SORT,
+             "merge_output_format": "mp4"}),
+    ("480", {"format": "bv*[height<=480]+ba/b[height<=480]/b", "format_sort": _MP4_SORT,
+             "merge_output_format": "mp4"}),
+    ("audio-mp3", {"format": "ba/b",
+                   "postprocessors": [{"key": "FFmpegExtractAudio",
+                                       "preferredcodec": "mp3", "preferredquality": "192"}]}),
+    ("audio-m4a", {"format": "ba[ext=m4a]/ba/b",
+                   "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}]}),
 ]
 FORMAT_KEYS = [f[0] for f in FORMATS]
+
+
+def format_label(index: int) -> str:
+    return t("fmt_" + FORMATS[index][0])
+
 
 APP_NAME = "ytdl-mac-basic"
 DEFAULT_DIR = "~/Downloads"
@@ -86,34 +78,33 @@ FIELD_COUNT = 4
 
 
 # --------------------------------------------------------------------------- #
-#  Utilitaires
+#  Helpers
 # --------------------------------------------------------------------------- #
 
 def read_clipboard() -> str:
-    if shutil.which("pbpaste"):
-        try:
-            return subprocess.run(["pbpaste"], capture_output=True, text=True,
-                                  timeout=2).stdout.strip()
-        except Exception:
-            pass
-    return ""
+    try:
+        return subprocess.run(["pbpaste"], capture_output=True, text=True,
+                              timeout=2).stdout.strip()
+    except Exception:
+        return ""
 
 
 def looks_like_youtube(text: str) -> bool:
-    t = text.lower()
-    return t.startswith(("http://", "https://")) and (
-        "youtube.com/" in t or "youtu.be/" in t)
+    lower = text.lower()
+    return lower.startswith(("http://", "https://")) and (
+        "youtube.com/" in lower or "youtu.be/" in lower)
 
 
 def human_bytes(n) -> str:
     if not n:
         return "?"
     n = float(n)
-    for unit in ("o", "Ko", "Mo", "Go"):
+    units = t("units")
+    for unit in units[:-1]:
         if n < 1024:
             return f"{n:.1f} {unit}"
         n /= 1024
-    return f"{n:.1f} To"
+    return f"{n:.1f} {units[-1]}"
 
 
 def human_time(s) -> str:
@@ -126,28 +117,25 @@ def human_time(s) -> str:
 
 
 def js_runtimes() -> dict:
-    """YouTube exige désormais un moteur JavaScript : on active ceux présents."""
-    rt = {}
-    for name in ("deno", "node", "bun"):
-        if shutil.which(name):
-            rt[name] = {}
-    return rt or {"deno": {}}
+    """YouTube now requires a JavaScript runtime: enable every one that is installed."""
+    found = {name: {} for name in ("deno", "node", "bun") if shutil.which(name)}
+    return found or {"deno": {}}
 
 
 # --------------------------------------------------------------------------- #
-#  Dépendances système (non installées par le script)
+#  System dependencies (never installed by the tool)
 # --------------------------------------------------------------------------- #
 
-# (binaires acceptés, rôle, commande d'installation Homebrew)
+# (accepted executables, i18n key for its role, Homebrew install command)
 SYSTEM_DEPS = [
-    (("ffmpeg",), "fusion audio/vidéo, conversion MP3/M4A", "brew install ffmpeg"),
-    (("ffprobe",), "analyse des fichiers (fourni avec ffmpeg)", "brew install ffmpeg"),
-    (("deno", "node", "bun"), "moteur JavaScript exigé par YouTube", "brew install deno"),
+    (("ffmpeg",), "dep_ffmpeg", "brew install ffmpeg"),
+    (("ffprobe",), "dep_ffprobe", "brew install ffmpeg"),
+    (("deno", "node", "bun"), "dep_js", "brew install deno"),
 ]
 
 
 def _runs(exe: str) -> bool:
-    """Vrai si le binaire s'exécute réellement (et pas seulement présent dans le PATH)."""
+    """True if the executable actually runs (not just present on PATH)."""
     for flag in ("-version", "--version"):
         try:
             if subprocess.run([exe, flag], capture_output=True, timeout=15).returncode == 0:
@@ -158,45 +146,42 @@ def _runs(exe: str) -> bool:
 
 
 def check_system_deps() -> list:
-    """Renvoie [(nom affiché, binaire trouvé ou None, rôle, commande d'installation)]."""
+    """Return [(display name, working executable or None, role, install hint)]."""
     report = []
-    for exes, role, install_cmd in SYSTEM_DEPS:
+    for exes, role_key, install_cmd in SYSTEM_DEPS:
         found = next((e for e in exes if shutil.which(e) and _runs(e)), None)
         broken = next((e for e in exes if shutil.which(e) and not _runs(e)), None)
-        hint = install_cmd
-        if found is None and broken:
-            hint = (f"{broken} est présent mais ne se lance pas : "
-                    + f"brew reinstall {broken}")
-        report.append((" / ".join(exes), found, role, hint))
+        hint = t("dep_broken", exe=broken) if found is None and broken else install_cmd
+        report.append((" / ".join(exes), found, t(role_key), hint))
     return report
 
 
 def print_deps_report(report) -> bool:
-    print("Dépendances système de ytdl-mac-basic :\n")
+    print(t("dep_header"))
     for name, found, role, hint in report:
         if found:
             print(f"  ✓ {name:<18} {role}  ({shutil.which(found)})")
         else:
             print(f"  ✗ {name:<18} {role}\n      → {hint}")
     ok = all(found for _, found, _, _ in report)
-    print("\nTout est prêt." if ok else "\nInstalle les éléments manquants puis relance.")
+    print(t("dep_ok") if ok else t("dep_missing"))
     return ok
 
+
+# --------------------------------------------------------------------------- #
+#  Download (background thread, never touches curses)
+# --------------------------------------------------------------------------- #
 
 class Cancelled(Exception):
     pass
 
-
-# --------------------------------------------------------------------------- #
-#  Téléchargement (thread de fond, aucun appel curses ici)
-# --------------------------------------------------------------------------- #
 
 @dataclass
 class Job:
     url: str
     fmt_index: int
     out_dir: str
-    status: str = "Préparation…"
+    status: str = ""
     title: str = ""
     percent: float = 0.0
     speed: float | None = None
@@ -206,12 +191,18 @@ class Job:
     part: int = 0
     done: bool = False
     ok: bool = False
+    cancelled: bool = False
     error: str = ""
     filepath: str = ""
     cancel: threading.Event = field(default_factory=threading.Event)
 
+    def __post_init__(self):
+        self.status = self.status or t("st_preparing")
+
 
 class QuietLogger:
+    """Keeps yt-dlp silent (it would break the curses screen) but records errors."""
+
     def __init__(self, job: Job):
         self.job = job
 
@@ -228,7 +219,7 @@ class QuietLogger:
         self.job.error = msg.replace("ERROR: ", "").strip()
 
 
-def build_opts(job: Job, quiet_logger=True) -> dict:
+def build_opts(job: Job) -> dict:
     opts = {
         "outtmpl": os.path.join(job.out_dir, "%(title)s [%(id)s].%(ext)s"),
         "noplaylist": True,
@@ -237,10 +228,9 @@ def build_opts(job: Job, quiet_logger=True) -> dict:
         "noprogress": True,
         "windowsfilenames": False,
         "js_runtimes": js_runtimes(),
+        "logger": QuietLogger(job),
     }
-    if quiet_logger:
-        opts["logger"] = QuietLogger(job)
-    opts.update(FORMATS[job.fmt_index][2])
+    opts.update(FORMATS[job.fmt_index][1])
     return opts
 
 
@@ -248,57 +238,61 @@ def run_job(job: Job):
     def progress_hook(d):
         if job.cancel.is_set():
             raise Cancelled()
-        st = d.get("status")
-        if st == "downloading":
+        status = d.get("status")
+        if status == "downloading":
             if d.get("downloaded_bytes", 0) < job.downloaded:
-                job.part += 1  # nouveau flux (ex. audio après la vidéo)
+                job.part += 1  # a new stream started (e.g. audio after video)
             job.downloaded = d.get("downloaded_bytes") or 0
             job.total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             job.percent = (job.downloaded / job.total * 100) if job.total else 0.0
             job.speed = d.get("speed")
             job.eta = d.get("eta")
-            job.status = "Téléchargement" + (f" (flux {job.part + 1})" if job.part else "")
-        elif st == "finished":
+            job.status = t("st_downloading") + (
+                t("st_stream", n=job.part + 1) if job.part else "")
+        elif status == "finished":
             job.percent = 100.0
-            job.status = "Flux téléchargé"
+            job.status = t("st_stream_done")
 
-    def pp_hook(d):
+    def postprocessor_hook(d):
         if d.get("status") == "started":
             pp = d.get("postprocessor", "")
-            job.status = {"Merger": "Fusion audio + vidéo…",
-                          "ExtractAudio": "Conversion audio…"}.get(pp, f"Traitement ({pp})…")
+            job.status = {"Merger": t("st_merging"),
+                          "ExtractAudio": t("st_converting")}.get(pp) or t("st_processing", pp=pp)
         elif d.get("status") == "finished":
             path = (d.get("info_dict") or {}).get("filepath")
             if path:
                 job.filepath = path
 
+    def mark_cancelled():
+        job.cancelled = True
+        job.status = t("st_cancelled")
+        job.error = ""
+
     try:
         os.makedirs(job.out_dir, exist_ok=True)
         opts = build_opts(job)
         opts["progress_hooks"] = [progress_hook]
-        opts["postprocessor_hooks"] = [pp_hook]
+        opts["postprocessor_hooks"] = [postprocessor_hook]
         with yt_dlp.YoutubeDL(opts) as ydl:
-            job.status = "Récupération des informations…"
+            job.status = t("st_fetching")
             info = ydl.extract_info(job.url, download=False)
             if job.cancel.is_set():
                 raise Cancelled()
             job.title = info.get("title") or ""
-            job.status = "Téléchargement"
+            job.status = t("st_downloading")
             info = ydl.process_ie_result(info, download=True)
-            reqs = info.get("requested_downloads") or []
-            if reqs and reqs[-1].get("filepath"):
-                job.filepath = reqs[-1]["filepath"]
+            downloads = info.get("requested_downloads") or []
+            if downloads and downloads[-1].get("filepath"):
+                job.filepath = downloads[-1]["filepath"]
         job.ok = True
-        job.status = "Terminé ✓"
+        job.status = t("st_done")
     except Cancelled:
-        job.status = "Annulé"
-        job.error = ""
-    except Exception as e:  # yt_dlp.utils.DownloadError & co
+        mark_cancelled()
+    except Exception as e:  # yt_dlp.utils.DownloadError and friends
         if job.cancel.is_set() or "Cancelled" in type(e).__name__:
-            job.status = "Annulé"
-            job.error = ""
+            mark_cancelled()
         else:
-            job.status = "Échec ✗"
+            job.status = t("st_failed")
             if not job.error:
                 job.error = str(e).replace("ERROR: ", "").strip()
     finally:
@@ -306,14 +300,14 @@ def run_job(job: Job):
 
 
 # --------------------------------------------------------------------------- #
-#  Champ texte éditable
+#  Editable text field
 # --------------------------------------------------------------------------- #
 
 class TextField:
     def __init__(self, text="", replace_on_type=False):
         self.text = text
         self.pos = len(text)
-        # texte prérempli : la première frappe/collage le remplace au lieu de s'y ajouter
+        # Prefilled text: the first keystroke or paste replaces it instead of appending.
         self.replace_on_type = replace_on_type
 
     def insert(self, s: str):
@@ -336,12 +330,20 @@ class TextField:
         self.replace_on_type = False
         self.pos = max(0, min(len(self.text), self.pos + d))
 
+    def home(self):
+        self.replace_on_type = False
+        self.pos = 0
+
+    def end(self):
+        self.replace_on_type = False
+        self.pos = len(self.text)
+
     def clear(self):
         self.text, self.pos = "", 0
         self.replace_on_type = False
 
     def view(self, width):
-        """Renvoie (texte visible, position du curseur dans la vue)."""
+        """Return (visible text, cursor position within it)."""
         if width <= 1:
             return "", 0
         start = max(0, self.pos - width + 1)
@@ -360,10 +362,14 @@ class State:
     focus: int = FIELD_URL
     job: Job | None = None
     message: str = ""
-    history: list = field(default_factory=list)  # (ok, titre, chemin/erreur)
+    history: list = field(default_factory=list)  # (ok, title)
 
     def busy(self):
         return self.job is not None and not self.job.done
+
+    def cancel_job(self):
+        self.job.cancel.set()
+        self.job.status = t("st_cancelling")
 
 
 def put(win, y, x, text, attr=0):
@@ -376,7 +382,7 @@ def put(win, y, x, text, attr=0):
         pass
 
 
-def C(n):
+def color(n):
     return curses.color_pair(n) if curses.has_colors() else 0
 
 
@@ -385,73 +391,71 @@ def draw(stdscr, st: State):
     h, w = stdscr.getmaxyx()
     cursor_yx = None
 
-    put(stdscr, 0, 2, APP_NAME, curses.A_BOLD | C(5))
-    put(stdscr, 0, 3 + len(APP_NAME), "— téléchargeur YouTube", curses.A_DIM)
+    put(stdscr, 0, 2, APP_NAME, curses.A_BOLD | color(5))
+    put(stdscr, 0, 3 + len(APP_NAME), t("subtitle"), curses.A_DIM)
     put(stdscr, 1, 2, "─" * max(0, min(w - 4, 70)), curses.A_DIM)
 
-    label_w = 12
-    field_x = 4 + label_w
+    field_x = 16
     field_w = max(10, w - field_x - 3)
 
     def row(y, idx, label):
-        sel = st.focus == idx
-        put(stdscr, y, 2, "▸" if sel else " ", C(4) | curses.A_BOLD)
-        put(stdscr, y, 4, label, curses.A_BOLD if sel else 0)
+        selected = st.focus == idx
+        put(stdscr, y, 2, "▸" if selected else " ", color(4) | curses.A_BOLD)
+        put(stdscr, y, 4, label, curses.A_BOLD if selected else 0)
 
     # URL
     y = 3
-    row(y, FIELD_URL, "URL")
-    vis, cpos = st.url.view(field_w)
+    row(y, FIELD_URL, t("field_url"))
+    visible, cpos = st.url.view(field_w)
     if st.url.text:
-        put(stdscr, y, field_x, vis, C(4) if st.focus == FIELD_URL else 0)
+        put(stdscr, y, field_x, visible, color(4) if st.focus == FIELD_URL else 0)
     else:
-        put(stdscr, y, field_x, "colle ou tape l'URL de la vidéo…", curses.A_DIM)
+        put(stdscr, y, field_x, t("url_placeholder"), curses.A_DIM)
         cpos = 0
     if st.focus == FIELD_URL:
         cursor_yx = (y, field_x + cpos)
 
     # Format
     y = 5
-    row(y, FIELD_FORMAT, "Format")
-    label = FORMATS[st.fmt_index][1]
+    row(y, FIELD_FORMAT, t("field_format"))
+    label = format_label(st.fmt_index)
     if st.focus == FIELD_FORMAT:
-        put(stdscr, y, field_x, f"◂ {label} ▸", C(2) | curses.A_BOLD)
+        put(stdscr, y, field_x, f"◂ {label} ▸", color(2) | curses.A_BOLD)
     else:
         put(stdscr, y, field_x, f"  {label}")
 
-    # Dossier
+    # Folder
     y = 7
-    row(y, FIELD_DIR, "Dossier")
-    vis, cpos = st.out_dir.view(field_w)
-    put(stdscr, y, field_x, vis, C(4) if st.focus == FIELD_DIR else 0)
+    row(y, FIELD_DIR, t("field_dir"))
+    visible, cpos = st.out_dir.view(field_w)
+    put(stdscr, y, field_x, visible, color(4) if st.focus == FIELD_DIR else 0)
     if st.focus == FIELD_DIR:
         cursor_yx = (y, field_x + cpos)
 
-    # Bouton
+    # Button
     y = 9
     row(y, FIELD_BUTTON, "")
-    btn = "[ Annuler (Échap) ]" if st.busy() else "[ Télécharger ]"
-    attr = C(6) | curses.A_BOLD if st.focus == FIELD_BUTTON else C(3) | curses.A_BOLD
-    put(stdscr, y, field_x, btn, attr)
+    button = t("btn_cancel") if st.busy() else t("btn_download")
+    attr = color(6) if st.focus == FIELD_BUTTON else color(3)
+    put(stdscr, y, field_x, button, attr | curses.A_BOLD)
 
-    # Progression
+    # Progress
     y = 11
     job = st.job
     if job:
         put(stdscr, y, 2, "─" * max(0, min(w - 4, 70)), curses.A_DIM)
         y += 1
         if job.title:
-            put(stdscr, y, 2, "Titre  : ", curses.A_DIM)
+            put(stdscr, y, 2, t("label_title"), curses.A_DIM)
             put(stdscr, y, 11, job.title, curses.A_BOLD)
             y += 1
-        color = C(3) if job.ok else C(1) if job.done and not job.ok else C(2)
-        put(stdscr, y, 2, "Statut : ", curses.A_DIM)
-        put(stdscr, y, 11, job.status, color | curses.A_BOLD)
+        tone = color(3) if job.ok else color(1) if job.done else color(2)
+        put(stdscr, y, 2, t("label_status"), curses.A_DIM)
+        put(stdscr, y, 11, job.status, tone | curses.A_BOLD)
         y += 1
         bar_w = max(10, min(50, w - 40))
         filled = int(bar_w * job.percent / 100)
-        bar = "█" * filled + "░" * (bar_w - filled)
-        put(stdscr, y, 2, bar, color)
+        put(stdscr, y, 2, "█" * filled + "░" * (bar_w - filled), tone)
         info = f" {job.percent:5.1f} %"
         if not job.done and job.total:
             info += f"  {human_bytes(job.downloaded)}/{human_bytes(job.total)}"
@@ -461,32 +465,31 @@ def draw(stdscr, st: State):
         put(stdscr, y, 2 + bar_w, info)
         y += 1
         if job.error:
-            put(stdscr, y, 2, job.error, C(1))
+            put(stdscr, y, 2, job.error, color(1))
             y += 1
         elif job.ok and job.filepath:
-            put(stdscr, y, 2, "→ " + job.filepath.replace(os.path.expanduser("~"), "~"), C(3))
+            put(stdscr, y, 2, "→ " + job.filepath.replace(os.path.expanduser("~"), "~"),
+                color(3))
             y += 1
 
     if st.message:
         y += 1
-        put(stdscr, y, 2, st.message, C(2))
+        put(stdscr, y, 2, st.message, color(2))
         y += 1
 
-    # Historique de la session
+    # Session history
     if st.history and y + 3 < h - 1:
         y += 1
-        put(stdscr, y, 2, "Cette session :", curses.A_DIM)
+        put(stdscr, y, 2, t("history"), curses.A_DIM)
         y += 1
-        for ok, title, extra in reversed(st.history):
+        for ok, title in reversed(st.history):
             if y >= h - 2:
                 break
-            put(stdscr, y, 4, ("✓ " if ok else "✗ ") + title, C(3) if ok else C(1))
+            put(stdscr, y, 4, ("✓ " if ok else "✗ ") + title, color(3) if ok else color(1))
             y += 1
 
-    help_line = ("↑↓ champ   ←→ curseur/format   Entrée télécharger   "
-                 "Ctrl-U effacer   Ctrl-O ouvrir dossier   Échap annuler/quitter")
-    put(stdscr, h - 1, 0, " " * (w - 1), C(6))
-    put(stdscr, h - 1, 1, help_line, C(6))
+    put(stdscr, h - 1, 0, " " * (w - 1), color(6))
+    put(stdscr, h - 1, 1, t("help"), color(6))
 
     if cursor_yx and cursor_yx[0] < h and cursor_yx[1] < w - 1:
         try:
@@ -504,11 +507,11 @@ def draw(stdscr, st: State):
 
 def start_download(st: State):
     if st.busy():
-        st.message = "Un téléchargement est déjà en cours."
+        st.message = t("msg_busy")
         return
     url = st.url.text.strip()
     if not url:
-        st.message = "Saisis d'abord une URL."
+        st.message = t("msg_no_url")
         st.focus = FIELD_URL
         return
     if not url.startswith(("http://", "https://")):
@@ -520,23 +523,28 @@ def start_download(st: State):
     threading.Thread(target=run_job, args=(st.job,), daemon=True).start()
 
 
+def init_colors():
+    if not curses.has_colors():
+        return
+    curses.start_color()
+    try:
+        curses.use_default_colors()
+        bg = -1
+    except curses.error:
+        bg = curses.COLOR_BLACK
+    curses.init_pair(1, curses.COLOR_RED, bg)
+    curses.init_pair(2, curses.COLOR_YELLOW, bg)
+    curses.init_pair(3, curses.COLOR_GREEN, bg)
+    curses.init_pair(4, curses.COLOR_CYAN, bg)
+    curses.init_pair(5, curses.COLOR_MAGENTA, bg)
+    curses.init_pair(6, curses.COLOR_BLACK, curses.COLOR_CYAN)
+
+
 def tui(stdscr, st: State, autostart: bool):
     curses.raw()
     stdscr.keypad(True)
-    stdscr.timeout(150)  # rafraîchissement de la progression
-    if curses.has_colors():
-        curses.start_color()
-        try:
-            curses.use_default_colors()
-            bg = -1
-        except curses.error:
-            bg = curses.COLOR_BLACK
-        curses.init_pair(1, curses.COLOR_RED, bg)
-        curses.init_pair(2, curses.COLOR_YELLOW, bg)
-        curses.init_pair(3, curses.COLOR_GREEN, bg)
-        curses.init_pair(4, curses.COLOR_CYAN, bg)
-        curses.init_pair(5, curses.COLOR_MAGENTA, bg)
-        curses.init_pair(6, curses.COLOR_BLACK, curses.COLOR_CYAN)
+    stdscr.timeout(150)  # refresh rate of the progress display
+    init_colors()
 
     if autostart:
         start_download(st)
@@ -546,9 +554,8 @@ def tui(stdscr, st: State, autostart: bool):
         job = st.job
         if job and job.done and recorded is not job:
             recorded = job
-            if job.status != "Annulé":
-                st.history.append((job.ok, job.title or job.url,
-                                   job.filepath if job.ok else job.error))
+            if not job.cancelled:
+                st.history.append((job.ok, job.title or job.url))
                 if job.ok:
                     st.url.clear()
                     st.focus = FIELD_URL
@@ -562,11 +569,11 @@ def tui(stdscr, st: State, autostart: bool):
 
         text_field = {FIELD_URL: st.url, FIELD_DIR: st.out_dir}.get(st.focus)
 
-        if key in ("\x03",):  # Ctrl-C
+        if key == "\x03":  # Ctrl-C
             if st.busy():
                 st.job.cancel.set()
             return
-        if key == "\x1b":  # Échap (ou séquence d'échappement non reconnue)
+        if key == "\x1b":  # Esc, or an unrecognised escape sequence
             stdscr.nodelay(True)
             trailing = False
             try:
@@ -579,8 +586,7 @@ def tui(stdscr, st: State, autostart: bool):
             if trailing:
                 continue
             if st.busy():
-                st.job.cancel.set()
-                st.job.status = "Annulation…"
+                st.cancel_job()
             else:
                 return
         elif key in (curses.KEY_UP, curses.KEY_BTAB):
@@ -589,17 +595,16 @@ def tui(stdscr, st: State, autostart: bool):
             st.focus = (st.focus + 1) % FIELD_COUNT
         elif key in ("\n", "\r", curses.KEY_ENTER):
             if st.focus == FIELD_BUTTON and st.busy():
-                st.job.cancel.set()
-                st.job.status = "Annulation…"
+                st.cancel_job()
             else:
                 start_download(st)
         elif key == "\x0f":  # Ctrl-O
-            d = os.path.expanduser(st.out_dir.text.strip() or DEFAULT_DIR)
-            if os.path.isdir(d):
-                subprocess.Popen(["open", d], stdout=subprocess.DEVNULL,
+            folder = os.path.expanduser(st.out_dir.text.strip() or DEFAULT_DIR)
+            if os.path.isdir(folder):
+                subprocess.Popen(["open", folder], stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL)
             else:
-                st.message = f"Le dossier n'existe pas encore : {d}"
+                st.message = t("msg_no_dir", d=folder)
         elif key == curses.KEY_RESIZE:
             pass
         elif st.focus == FIELD_FORMAT:
@@ -615,9 +620,9 @@ def tui(stdscr, st: State, autostart: bool):
             elif key == curses.KEY_RIGHT:
                 text_field.move(+1)
             elif key in (curses.KEY_HOME, "\x01"):  # Ctrl-A
-                text_field.pos = 0; text_field.replace_on_type = False
+                text_field.home()
             elif key in (curses.KEY_END, "\x05"):  # Ctrl-E
-                text_field.pos = len(text_field.text); text_field.replace_on_type = False
+                text_field.end()
             elif key in (curses.KEY_BACKSPACE, "\x7f", "\x08"):
                 text_field.backspace()
             elif key == curses.KEY_DC:
@@ -630,13 +635,13 @@ def tui(stdscr, st: State, autostart: bool):
 
 
 # --------------------------------------------------------------------------- #
-#  Mode direct (sans interface)
+#  Direct mode (no interface)
 # --------------------------------------------------------------------------- #
 
 def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
     job = Job(url=url, fmt_index=fmt_index, out_dir=out_dir)
-    t = threading.Thread(target=run_job, args=(job,), daemon=True)
-    t.start()
+    thread = threading.Thread(target=run_job, args=(job,), daemon=True)
+    thread.start()
     last = ""
     try:
         while not job.done:
@@ -650,7 +655,7 @@ def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
             time.sleep(0.2)
     except KeyboardInterrupt:
         job.cancel.set()
-        t.join(timeout=5)
+        thread.join(timeout=5)
     sys.stderr.write("\n")
     if job.ok:
         print(job.filepath or job.title)
@@ -660,24 +665,33 @@ def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
 
 
 # --------------------------------------------------------------------------- #
-#  Point d'entrée
+#  Entry point
 # --------------------------------------------------------------------------- #
 
-def main():
-    if sys.platform != "darwin":
-        sys.exit("ytdl-mac-basic ne fonctionne que sur macOS. "
-                 "Sur un autre système, utilise directement yt-dlp.")
-    parser = argparse.ArgumentParser(
-        description="Téléchargeur YouTube (interface clavier).")
-    parser.add_argument("url", nargs="?", default="", help="URL de la vidéo")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=APP_NAME, description=t("cli_description"))
+    parser.add_argument("url", nargs="?", default="", help=t("cli_url"))
     parser.add_argument("-f", "--format", choices=FORMAT_KEYS, default="best",
-                        help="format (défaut : best)")
-    parser.add_argument("-o", "--dossier", default=DEFAULT_DIR,
-                        help=f"dossier de destination (défaut : {DEFAULT_DIR})")
-    parser.add_argument("-d", "--direct", action="store_true",
-                        help="télécharge immédiatement sans interface")
-    parser.add_argument("--check", action="store_true",
-                        help="vérifie les dépendances système puis quitte")
+                        help=t("cli_format"))
+    parser.add_argument("-o", "--output", default=DEFAULT_DIR, metavar="FOLDER",
+                        help=t("cli_output", d=DEFAULT_DIR))
+    parser.add_argument("-d", "--direct", action="store_true", help=t("cli_direct"))
+    parser.add_argument("--check", action="store_true", help=t("cli_check"))
+    parser.add_argument("--lang", choices=("en", "fr"), help=t("cli_lang"))
+    return parser
+
+
+def main():
+    # The language must be known before building the (translated) help text.
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--lang", choices=("en", "fr"))
+    lang = pre.parse_known_args()[0].lang
+    set_language(lang or detect_language())
+
+    if sys.platform != "darwin":
+        sys.exit(t("macos_only"))
+
+    parser = build_parser()
     args = parser.parse_args()
     fmt_index = FORMAT_KEYS.index(args.format)
 
@@ -688,22 +702,25 @@ def main():
         print_deps_report(report)
         sys.exit(1)
 
+    out_dir = os.path.expanduser(args.output)
     if args.direct or not sys.stdout.isatty():
         if not args.url:
-            parser.error("une URL est requise en mode direct")
-        sys.exit(run_direct(args.url, fmt_index, os.path.expanduser(args.dossier)))
+            parser.error(t("cli_url_required"))
+        sys.exit(run_direct(args.url, fmt_index, out_dir))
 
     url = args.url
+    from_clipboard = False
     if not url:
         clip = read_clipboard()
         if looks_like_youtube(clip):
-            url = clip  # préremplissage depuis le presse-papiers
+            url, from_clipboard = clip, True
 
     locale.setlocale(locale.LC_ALL, "")
     os.environ.setdefault("ESCDELAY", "25")
-    st = State(url=TextField(url, replace_on_type=bool(url and not args.url)), out_dir=TextField(args.dossier), fmt_index=fmt_index)
-    if url and not args.url:
-        st.message = "URL du presse-papiers — Entrée pour télécharger, ou colle une autre URL."
+    st = State(url=TextField(url, replace_on_type=from_clipboard),
+               out_dir=TextField(args.output), fmt_index=fmt_index)
+    if from_clipboard:
+        st.message = t("msg_clipboard")
     try:
         curses.wrapper(tui, st, bool(args.url))
     except KeyboardInterrupt:
