@@ -1,6 +1,6 @@
 [project]
 name = "ytdl-mac-basic"
-version = "1.0.0"
+version = "1.1.0"
 description = "A minimal, keyboard-driven YouTube downloader for the macOS terminal, built on yt-dlp."
 readme = "README.md"
 license = "MIT"
