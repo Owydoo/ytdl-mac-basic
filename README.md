@@ -1,55 +1,125 @@
-# ytdl-mac-basic — téléchargeur YouTube au clavier
+# ytdl-mac-basic
 
-Petit outil terminal (curses) basé sur [yt-dlp](https://github.com/yt-dlp/yt-dlp). Usage personnel.
+**English** | [Français](README.fr.md)
 
-## Dépendances
+A minimal, keyboard-driven YouTube downloader for the macOS terminal. Paste a URL, pick a format, press Enter.
 
-### Système : à installer soi-même
+It is a deliberately small front end to [yt-dlp](https://github.com/yt-dlp/yt-dlp): a few sensible formats and no settings to learn. For anything more advanced, such as playlists, subtitles, cookies or other sites, use yt-dlp directly.
 
-Le script ne les installe jamais. Au démarrage, il vérifie qu'elles **se lancent** vraiment, pas seulement qu'elles sont présentes. S'il en manque une, il s'arrête et affiche la commande d'installation.
+## Features
 
-| Outil | Rôle | macOS | Linux (Debian/Ubuntu) |
-|---|---|---|---|
-| `uv` | exécute le script et installe les paquets Python | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
-| `ffmpeg` + `ffprobe` | fusion audio/vidéo, conversion MP3/M4A | `brew install ffmpeg` | `sudo apt install ffmpeg` |
-| `deno` ou `node` | moteur JavaScript exigé par YouTube | `brew install deno` | `curl -fsSL https://deno.land/install.sh \| sh` |
+- Terminal interface you drive entirely from the keyboard, with a live progress bar (speed, ETA)
+- Six formats: best quality, 1080p, 720p or 480p as MP4, audio only as MP3 or M4A
+- Prefills the URL when a YouTube link is already in the clipboard
+- Opens the destination folder in Finder with Ctrl-O
+- Direct mode without the interface, for scripts
+- English or French interface, following the system language
+- Checks its system dependencies at startup and tells you how to install what is missing
 
-Pour tout vérifier d'un coup :
+## Requirements
+
+- macOS
+- [uv](https://docs.astral.sh/uv/), which installs the tool and its Python dependencies
+- [Homebrew](https://brew.sh), for the system dependencies below
+
+### System dependencies
+
+The tool never installs these. It checks that they actually run at startup, and stops with the install command if one is missing.
+
+| Tool | Role | Install |
+|---|---|---|
+| `ffmpeg` + `ffprobe` | merges audio and video, converts to MP3/M4A | `brew install ffmpeg` |
+| `deno` or `node` | JavaScript runtime YouTube requires (any one of them) | `brew install deno` |
+
+Check everything at once:
 
 ```sh
 ytdl-mac-basic --check
 ```
 
-### Python : gérées automatiquement
+### Python dependencies
 
-Elles sont déclarées dans `pyproject.toml`. `uv tool install` les installe dans un environnement isolé, sans toucher au Python du système.
+They are declared in `pyproject.toml` and installed by uv in an isolated environment, without touching the system Python.
 
-| Paquet | Rôle |
+| Package | Role |
 |---|---|
-| `yt-dlp[default]` | téléchargement YouTube (l'option `default` ajoute le solveur JavaScript `yt-dlp-ejs`) |
+| `yt-dlp[default]` | downloads from YouTube (the `default` extra adds the `yt-dlp-ejs` JavaScript solver) |
 
-Installation depuis le dossier du projet : `uv tool install .` (ou `uv run ytdl-mac-basic` pour l'essayer sans l'installer).
-
-## Utilisation
+## Installation
 
 ```sh
-ytdl-mac-basic                      # interface (l'URL est préremplie si elle est dans le presse-papiers)
-ytdl-mac-basic <url>                # interface, téléchargement lancé tout de suite
-ytdl-mac-basic <url> -d -f audio-mp3 -o ~/Music   # sans interface
+brew install uv ffmpeg deno
+uv tool install git+https://github.com/Owydoo/ytdl-mac-basic
 ```
 
-Formats : `best`, `1080`, `720`, `480`, `audio-mp3`, `audio-m4a`. Par défaut, les fichiers vont dans `~/Downloads`.
+This adds a `ytdl-mac-basic` command to your shell.
 
-| Touche | Action |
+### From source
+
+```sh
+git clone https://github.com/Owydoo/ytdl-mac-basic
+cd ytdl-mac-basic
+uv run ytdl-mac-basic          # try it without installing
+uv tool install .              # or install the command
+```
+
+## Usage
+
+```sh
+ytdl-mac-basic                                  # open the interface
+ytdl-mac-basic <url>                            # open it and start downloading right away
+ytdl-mac-basic <url> -d -f audio-mp3 -o ~/Music # download without the interface
+```
+
+| Option | Description |
 |---|---|
-| ↑ ↓ / Tab | changer de champ |
-| ← → | curseur dans le texte, ou changer de format (1 à 6 aussi) |
-| taper / Cmd+V | saisir l'URL ou le dossier |
-| Ctrl-U | effacer le champ |
-| Entrée | télécharger |
-| Ctrl-O | ouvrir le dossier dans le Finder |
-| Échap | annuler le téléchargement, ou quitter |
+| `-f`, `--format` | `best` (default), `1080`, `720`, `480`, `audio-mp3`, `audio-m4a` |
+| `-o`, `--output` | destination folder (default: `~/Downloads`) |
+| `-d`, `--direct` | download without the interface |
+| `--check` | check system dependencies and exit |
+| `--lang` | force the interface language: `en` or `fr` |
 
-## Quand YouTube casse le téléchargement
+### Keys
 
-yt-dlp doit souvent être mis à jour : `uv tool upgrade ytdl-mac-basic`.
+| Key | Action |
+|---|---|
+| ↑ ↓ / Tab | move between fields |
+| ← → | move the cursor in text, or change the format (1 to 6 also work) |
+| type / Cmd+V | enter the URL or the folder |
+| Ctrl-U | clear the field |
+| Enter | download |
+| Ctrl-O | open the folder in Finder |
+| Esc | cancel the download, or quit |
+
+Files are named `Title [video id].ext`. When a URL points to a video inside a playlist, only that video is downloaded.
+
+## Updating
+
+YouTube changes often, and yt-dlp follows with frequent releases. If downloads start failing, update first:
+
+```sh
+uv tool upgrade ytdl-mac-basic
+```
+
+## Uninstall
+
+```sh
+uv tool uninstall ytdl-mac-basic
+```
+
+## Credits
+
+ytdl-mac-basic is a thin layer over these projects, which do the actual work:
+
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) for extraction and download (Unlicense)
+- [FFmpeg](https://ffmpeg.org) for merging and audio conversion
+- [Deno](https://deno.com) or [Node.js](https://nodejs.org), which run YouTube's JavaScript for yt-dlp
+- [uv](https://github.com/astral-sh/uv) for installation
+
+## Disclaimer
+
+This tool is meant for personal use. Respect [YouTube's Terms of Service](https://www.youtube.com/t/terms) and copyright: only download videos you have the right to download.
+
+## License
+
+[MIT](LICENSE)
