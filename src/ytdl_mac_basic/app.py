@@ -23,6 +23,7 @@ they actually run, and explains how to install them otherwise.
 """
 
 import argparse
+import copy
 import curses
 import locale
 import os
@@ -70,6 +71,20 @@ def format_label(index: int) -> str:
     return t("fmt_" + FORMATS[index][0])
 
 
+# Typical values shown before a URL is entered: (height, bytes per second range).
+# None as height means "best available"; audio profiles have no height.
+KB, MB = 1024, 1024 * 1024
+MP3_BYTES_PER_SEC = 192_000 // 8  # audio-mp3 is re-encoded at 192 kb/s
+TYPICAL = {
+    "best": (None, (400 * KB, 3 * MB)),
+    "1080": (1080, (400 * KB, 400 * KB)),
+    "720": (720, (250 * KB, 250 * KB)),
+    "480": (480, (120 * KB, 120 * KB)),
+    "audio-mp3": ("audio", (MP3_BYTES_PER_SEC, MP3_BYTES_PER_SEC)),
+    "audio-m4a": ("audio", (16 * KB, 16 * KB)),
+}
+
+
 APP_NAME = "ytdl-mac-basic"
 DEFAULT_DIR = "~/Downloads"
 
@@ -102,7 +117,7 @@ def human_bytes(n) -> str:
     units = t("units")
     for unit in units[:-1]:
         if n < 1024:
-            return f"{n:.1f} {unit}"
+            return f"{n:.0f} {unit}" if n >= 100 else f"{n:.1f} {unit}"
         n /= 1024
     return f"{n:.1f} {units[-1]}"
 
@@ -300,6 +315,82 @@ def run_job(job: Job):
 
 
 # --------------------------------------------------------------------------- #
+#  Quality preview: what each profile would give for a given video
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class ProfileInfo:
+    height: int | str | None  # pixels, "audio", or None when unknown
+    fps: float | None
+    bytes_per_sec: float | None
+    total_bytes: float | None
+
+
+class SilentLogger:
+    def debug(self, msg):
+        pass
+
+    info = warning = error = debug
+
+
+def _stream_size(f: dict, duration) -> float | None:
+    size = f.get("filesize") or f.get("filesize_approx")
+    if not size and f.get("tbr") and duration:
+        size = f["tbr"] * 125 * duration  # tbr is in kbit/s
+    return size
+
+
+def probe_profiles(url: str) -> dict:
+    """Fetch the video's metadata once, then let yt-dlp pick a format for every
+    profile locally. Returns {profile key: ProfileInfo}. Nothing is downloaded."""
+    base = {"quiet": True, "no_warnings": True, "noplaylist": True,
+            "js_runtimes": js_runtimes(), "logger": SilentLogger()}
+    with yt_dlp.YoutubeDL(base) as ydl:
+        info = ydl.extract_info(url, download=False, process=False)
+    duration = info.get("duration")
+    results = {}
+    for key, opts in FORMATS:
+        with yt_dlp.YoutubeDL({**base, **opts}) as ydl:
+            chosen = ydl.process_ie_result(copy.deepcopy(info), download=False)
+        streams = chosen.get("requested_formats") or [chosen]
+        sizes = [_stream_size(f, duration) for f in streams]
+        total = sum(sizes) if all(sizes) else None
+        if key == "audio-mp3" and duration:
+            total = MP3_BYTES_PER_SEC * duration
+        height = "audio" if key.startswith("audio") else chosen.get("height")
+        results[key] = ProfileInfo(
+            height=height, fps=chosen.get("fps"),
+            bytes_per_sec=(total / duration) if total and duration else None,
+            total_bytes=total)
+    return results
+
+
+def resolution_text(height, fps=None) -> str:
+    if height == "audio":
+        return t("res_audio")
+    if height is None:
+        return t("res_best")
+    label = f"{height}p" + (f"{round(fps)}" if fps and fps > 30 else "")
+    return label + (" (4K)" if height >= 2160 else "")
+
+
+def quality_line(key: str, probe) -> tuple:
+    """Return (text, is_exact) describing the profile under the format field."""
+    if probe is not None and key in probe:
+        p = probe[key]
+        parts = [resolution_text(p.height, p.fps)]
+        if p.bytes_per_sec:
+            parts.append(t("info_rate", rate=human_bytes(p.bytes_per_sec)))
+        if p.total_bytes:
+            parts.append(t("info_total", size=human_bytes(p.total_bytes)))
+        return " · ".join(parts) + "  " + t("info_exact"), True
+    height, (low, high) = TYPICAL[key]
+    rate = human_bytes(low) if low == high else f"{human_bytes(low)}–{human_bytes(high)}"
+    return (f"{resolution_text(height)} · {t('info_rate', rate=rate)}  "
+            + t("info_typical")), False
+
+
+# --------------------------------------------------------------------------- #
 #  Editable text field
 # --------------------------------------------------------------------------- #
 
@@ -363,6 +454,18 @@ class State:
     job: Job | None = None
     message: str = ""
     history: list = field(default_factory=list)  # (ok, title)
+    # Quality preview for the URL in the field (filled by a background thread)
+    probe_url: str = ""          # URL the current/last probe was started for
+    probe: dict | None = None    # {profile key: ProfileInfo} for probe_url
+    probing: bool = False
+    probe_failed: bool = False
+    url_edited_at: float = 0.0
+
+    def current_url(self) -> str:
+        url = self.url.text.strip()
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        return url
 
     def busy(self):
         return self.job is not None and not self.job.done
@@ -423,6 +526,16 @@ def draw(stdscr, st: State):
         put(stdscr, y, field_x, f"◂ {label} ▸", color(2) | curses.A_BOLD)
     else:
         put(stdscr, y, field_x, f"  {label}")
+    key = FORMATS[st.fmt_index][0]
+    same_url = st.probe_url == st.current_url()
+    if st.probing and same_url:
+        put(stdscr, y + 1, field_x + 2, t("info_probing"), curses.A_DIM)
+    else:
+        probe = st.probe if same_url else None
+        text, exact = quality_line(key, probe)
+        if st.probe_failed and same_url:
+            text += "  " + t("info_probe_failed")
+        put(stdscr, y + 1, field_x + 2, text, color(4) if exact else curses.A_DIM)
 
     # Folder
     y = 7
@@ -523,6 +636,28 @@ def start_download(st: State):
     threading.Thread(target=run_job, args=(st.job,), daemon=True).start()
 
 
+PROBE_DELAY = 0.6  # seconds without typing before analysing a new URL
+
+
+def maybe_start_probe(st: State):
+    url = st.current_url()
+    if (st.probing or not looks_like_youtube(url) or url == st.probe_url
+            or time.monotonic() - st.url_edited_at < PROBE_DELAY):
+        return
+    st.probe_url, st.probe, st.probe_failed, st.probing = url, None, False, True
+
+    def work():
+        try:
+            result, failed = probe_profiles(url), False
+        except Exception:
+            result, failed = None, True
+        if st.probe_url == url:  # ignore results for a URL that was replaced
+            st.probe, st.probe_failed = result, failed
+        st.probing = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
 def init_colors():
     if not curses.has_colors():
         return
@@ -561,6 +696,7 @@ def tui(stdscr, st: State, autostart: bool):
                     st.focus = FIELD_URL
                     curses.beep()
 
+        maybe_start_probe(st)
         draw(stdscr, st)
         try:
             key = stdscr.get_wch()
@@ -568,6 +704,8 @@ def tui(stdscr, st: State, autostart: bool):
             continue  # timeout
 
         text_field = {FIELD_URL: st.url, FIELD_DIR: st.out_dir}.get(st.focus)
+        if text_field is st.url:
+            st.url_edited_at = time.monotonic()
 
         if key == "\x03":  # Ctrl-C
             if st.busy():
@@ -721,10 +859,19 @@ def main():
                out_dir=TextField(args.output), fmt_index=fmt_index)
     if from_clipboard:
         st.message = t("msg_clipboard")
+    # Some yt-dlp warnings bypass the logger and write straight to stderr, which
+    # would garble the curses screen: silence stderr while the interface runs.
+    saved_stderr = os.dup(2)
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, 2)
     try:
         curses.wrapper(tui, st, bool(args.url))
     except KeyboardInterrupt:
         pass
+    finally:
+        os.dup2(saved_stderr, 2)
+        os.close(saved_stderr)
+        os.close(devnull)
 
 
 if __name__ == "__main__":

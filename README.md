@@ -10,6 +10,7 @@ It is a deliberately small front end to [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - Terminal interface you drive entirely from the keyboard, with a live progress bar (speed, ETA)
 - Six formats: best quality, 1080p, 720p or 480p as MP4, audio only as MP3 or M4A
+- Shows what each format gives before you download: resolution, size per second and total size, measured on the video itself once a URL is entered (typical values otherwise)
 - Prefills the URL when a YouTube link is already in the clipboard
 - Opens the destination folder in Finder with Ctrl-O
 - Direct mode without the interface, for scripts

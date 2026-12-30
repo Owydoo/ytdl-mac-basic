@@ -38,6 +38,17 @@ STRINGS = {
     "fmt_audio-m4a": {"en": "Audio only — M4A (no re-encoding)",
                       "fr": "Audio seul — M4A (sans réencodage)"},
 
+    # Quality preview under the format field
+    "res_audio": {"en": "audio only", "fr": "audio seul"},
+    "res_best": {"en": "highest available", "fr": "la plus haute disponible"},
+    "info_rate": {"en": "≈ {rate}/s", "fr": "≈ {rate}/s"},
+    "info_total": {"en": "≈ {size} in total", "fr": "≈ {size} au total"},
+    "info_exact": {"en": "(this video)", "fr": "(cette vidéo)"},
+    "info_typical": {"en": "(typical)", "fr": "(typique)"},
+    "info_probing": {"en": "Analysing the video…", "fr": "Analyse de la vidéo…"},
+    "info_probe_failed": {"en": "— could not analyse this URL",
+                          "fr": "— analyse de l'URL impossible"},
+
     # Download status
     "st_preparing": {"en": "Preparing…", "fr": "Préparation…"},
     "st_fetching": {"en": "Fetching video info…", "fr": "Récupération des informations…"},
