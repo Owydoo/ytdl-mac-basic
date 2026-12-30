@@ -33,7 +33,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from .deps import check_system_deps, js_runtimes, print_deps_report
+from .deps import all_ok, check_system_deps, js_runtimes, print_deps_report
 from .i18n import detect_language, set_language, t
 
 try:
@@ -808,7 +808,7 @@ def main():
     report = check_system_deps()
     if args.check:
         sys.exit(0 if print_deps_report(report) else 1)
-    if not all(found for _, found, _, _ in report):
+    if not all_ok(report):
         print_deps_report(report)
         sys.exit(1)
 

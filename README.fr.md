@@ -33,7 +33,7 @@ L'outil ne les installe jamais. Il vérifie au démarrage qu'elles se lancent vr
 | Outil | Rôle | Installation |
 |---|---|---|
 | `ffmpeg` + `ffprobe` | fusion audio/vidéo, conversion MP3/M4A | `brew install ffmpeg` |
-| `deno` ou `node` | moteur JavaScript exigé par YouTube (l'un des deux suffit) | `brew install deno` |
+| `deno` ≥ 2.3 ou `node` ≥ 22 | moteur JavaScript exigé par YouTube (l'un des deux suffit ; yt-dlp ignore les versions plus anciennes) | `brew install deno` |
 
 Pour tout vérifier d'un coup :
 
