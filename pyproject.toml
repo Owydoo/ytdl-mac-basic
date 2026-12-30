@@ -1,6 +1,6 @@
 [project]
 name = "ytdl-mac-basic"
-version = "0.1.0"
+version = "1.0.0"
 description = "A minimal, keyboard-driven YouTube downloader for the macOS terminal, built on yt-dlp."
 readme = "README.md"
 license = "MIT"
@@ -14,7 +14,7 @@ dependencies = [
 ]
 keywords = ["youtube", "yt-dlp", "downloader", "tui", "curses", "macos"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console :: Curses",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: MacOS",
