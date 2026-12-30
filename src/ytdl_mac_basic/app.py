@@ -138,16 +138,11 @@ def js_runtimes() -> dict:
 #  Dépendances système (non installées par le script)
 # --------------------------------------------------------------------------- #
 
-IS_MAC = sys.platform == "darwin"
-
-# (binaires acceptés, rôle, commande d'installation macOS, autres systèmes)
+# (binaires acceptés, rôle, commande d'installation Homebrew)
 SYSTEM_DEPS = [
-    (("ffmpeg",), "fusion audio/vidéo, conversion MP3/M4A",
-     "brew install ffmpeg", "sudo apt install ffmpeg"),
-    (("ffprobe",), "analyse des fichiers (fourni avec ffmpeg)",
-     "brew install ffmpeg", "sudo apt install ffmpeg"),
-    (("deno", "node", "bun"), "moteur JavaScript exigé par YouTube",
-     "brew install deno", "curl -fsSL https://deno.land/install.sh | sh"),
+    (("ffmpeg",), "fusion audio/vidéo, conversion MP3/M4A", "brew install ffmpeg"),
+    (("ffprobe",), "analyse des fichiers (fourni avec ffmpeg)", "brew install ffmpeg"),
+    (("deno", "node", "bun"), "moteur JavaScript exigé par YouTube", "brew install deno"),
 ]
 
 
@@ -165,13 +160,13 @@ def _runs(exe: str) -> bool:
 def check_system_deps() -> list:
     """Renvoie [(nom affiché, binaire trouvé ou None, rôle, commande d'installation)]."""
     report = []
-    for exes, role, mac_cmd, other_cmd in SYSTEM_DEPS:
+    for exes, role, install_cmd in SYSTEM_DEPS:
         found = next((e for e in exes if shutil.which(e) and _runs(e)), None)
         broken = next((e for e in exes if shutil.which(e) and not _runs(e)), None)
-        hint = mac_cmd if IS_MAC else other_cmd
+        hint = install_cmd
         if found is None and broken:
             hint = (f"{broken} est présent mais ne se lance pas : "
-                    + (f"brew reinstall {broken}" if IS_MAC else "réinstalle-le"))
+                    + f"brew reinstall {broken}")
         report.append((" / ".join(exes), found, role, hint))
     return report
 
@@ -669,6 +664,9 @@ def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
 # --------------------------------------------------------------------------- #
 
 def main():
+    if sys.platform != "darwin":
+        sys.exit("ytdl-mac-basic ne fonctionne que sur macOS. "
+                 "Sur un autre système, utilise directement yt-dlp.")
     parser = argparse.ArgumentParser(
         description="Téléchargeur YouTube (interface clavier).")
     parser.add_argument("url", nargs="?", default="", help="URL de la vidéo")
