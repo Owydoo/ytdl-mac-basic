@@ -4,6 +4,8 @@
 
 A minimal, keyboard-driven YouTube downloader for the macOS terminal. Paste a URL, pick a format, press Enter.
 
+![ytdl-mac-basic interface during a download](docs/screenshots/interface-en.webp)
+
 It is a deliberately small front end to [yt-dlp](https://github.com/yt-dlp/yt-dlp): a few sensible formats and no settings to learn. For anything more advanced, such as playlists, subtitles, cookies or other sites, use yt-dlp directly.
 
 ## Features
