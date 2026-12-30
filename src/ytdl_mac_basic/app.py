@@ -29,13 +29,17 @@ import locale
 import os
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 from dataclasses import dataclass, field
 
-from .deps import all_ok, check_system_deps, js_runtimes, print_deps_report, stale_ytdlp_hint
+from . import __version__
+from .deps import (all_ok, check_system_deps, js_runtimes, print_deps_report,
+                   stale_ytdlp_hint, ytdlp_version)
 from .errors import explain_error
 from .i18n import detect_language, set_language, t
+from .log import display_path, logger, setup_logging
 
 try:
     import yt_dlp
@@ -157,6 +161,7 @@ class Job:
     ok: bool = False
     cancelled: bool = False
     error: str = ""
+    warnings: list = field(default_factory=list)  # dependency-related yt-dlp warnings
     filepath: str = ""
     cancel: threading.Event = field(default_factory=threading.Event)
 
@@ -164,8 +169,18 @@ class Job:
         self.status = self.status or t("st_preparing")
 
 
+# yt-dlp warnings worth showing on screen: they explain dependency problems.
+DEP_WARNING_NEEDLES = ("javascript runtime", "js runtime", "n challenge", "nsig",
+                       "signature", "ffmpeg", "ffprobe")
+
+
+def _clean(msg: str) -> str:
+    return msg.replace("ERROR: ", "").replace("WARNING: ", "").strip()
+
+
 class QuietLogger:
-    """Keeps yt-dlp silent (it would break the curses screen) but records errors."""
+    """Keeps yt-dlp off the screen (it would break curses): errors and warnings go
+    to the log file, and those explaining a dependency problem to the job."""
 
     def __init__(self, job: Job):
         self.job = job
@@ -177,10 +192,14 @@ class QuietLogger:
         pass
 
     def warning(self, msg):
-        pass
+        logger.warning("yt-dlp: %s", _clean(msg))
+        text = _clean(msg)
+        if any(n in text.lower() for n in DEP_WARNING_NEEDLES) and text not in self.job.warnings:
+            self.job.warnings.append(text)
 
     def error(self, msg):
-        self.job.error = msg.replace("ERROR: ", "").strip()
+        logger.error("yt-dlp: %s", _clean(msg))
+        self.job.error = _clean(msg)
 
 
 def build_opts(job: Job) -> dict:
@@ -232,6 +251,8 @@ def run_job(job: Job):
         job.status = t("st_cancelled")
         job.error = ""
 
+    logger.info("download start: %s (format %s) -> %s",
+                job.url, FORMATS[job.fmt_index][0], job.out_dir)
     try:
         os.makedirs(job.out_dir, exist_ok=True)
         opts = build_opts(job)
@@ -250,15 +271,19 @@ def run_job(job: Job):
                 job.filepath = downloads[-1]["filepath"]
         job.ok = True
         job.status = t("st_done")
+        logger.info("download done: %s", job.filepath)
     except Cancelled:
         mark_cancelled()
+        logger.info("download cancelled")
     except Exception as e:  # yt_dlp.utils.DownloadError and friends
         if job.cancel.is_set() or "Cancelled" in type(e).__name__:
             mark_cancelled()
+            logger.info("download cancelled")
         else:
             job.status = t("st_failed")
             if not job.error:
-                job.error = str(e).replace("ERROR: ", "").strip()
+                job.error = _clean(str(e))
+            logger.exception("download failed: %s", job.error)
     finally:
         job.done = True
 
@@ -283,10 +308,18 @@ class VideoMeta:
 
 
 class SilentLogger:
+    """yt-dlp logger for the background analysis: log file only."""
+
     def debug(self, msg):
         pass
 
-    info = warning = error = debug
+    info = debug
+
+    def warning(self, msg):
+        logger.warning("yt-dlp (analysis): %s", _clean(msg))
+
+    def error(self, msg):
+        logger.error("yt-dlp (analysis): %s", _clean(msg))
 
 
 def _stream_size(f: dict, duration) -> float | None:
@@ -438,6 +471,19 @@ class State:
         self.job.status = t("st_cancelling")
 
 
+def put_wrapped(win, y, x, text, attr=0, max_lines=4) -> int:
+    """Write text over several lines instead of cutting it; return the next y."""
+    h, w = win.getmaxyx()
+    lines = textwrap.wrap(text, max(10, w - x - 2)) or [""]
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1][:-1] + "…"
+    for line in lines:
+        put(win, y, x, line, attr)
+        y += 1
+    return y
+
+
 def put(win, y, x, text, attr=0):
     h, w = win.getmaxyx()
     if y < 0 or y >= h or x >= w - 1:
@@ -549,17 +595,18 @@ def draw(stdscr, st: State):
             info += f"  ETA {human_time(job.eta)}"
         put(stdscr, y, 2 + bar_w, info)
         y += 1
+        for warning in job.warnings[:2]:
+            y = put_wrapped(stdscr, y, 2, "⚠ " + warning, color(2), max_lines=2)
         if job.error:
             advice, update_helps = explain_error(job.error)
             if advice:
-                put(stdscr, y, 2, "→ " + advice, color(2) | curses.A_BOLD)
-                y += 1
-            put(stdscr, y, 2, job.error, color(1))
-            y += 1
+                y = put_wrapped(stdscr, y, 2, "→ " + advice, color(2) | curses.A_BOLD)
+            y = put_wrapped(stdscr, y, 2, job.error, color(1))
             stale = stale_ytdlp_hint() if update_helps else None
             if stale:
-                put(stdscr, y, 2, "⚠ " + stale, color(2))
-                y += 1
+                y = put_wrapped(stdscr, y, 2, "⚠ " + stale, color(2))
+            put(stdscr, y, 2, t("log_details", path=display_path()), curses.A_DIM)
+            y += 1
         elif job.ok and job.filepath:
             put(stdscr, y, 2, "→ " + job.filepath.replace(os.path.expanduser("~"), "~"),
                 color(3))
@@ -631,6 +678,7 @@ def maybe_start_probe(st: State):
         try:
             (meta, result), failed = probe_profiles(url), False
         except Exception:
+            logger.exception("analysis failed: %s", url)
             meta, result, failed = None, None, True
         if st.probe_url == url:  # ignore results for a URL that was replaced
             st.probe_meta, st.probe, st.probe_failed = meta, result, failed
@@ -788,6 +836,7 @@ def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
     stale = stale_ytdlp_hint() if update_helps else None
     if stale:
         print("⚠ " + stale, file=sys.stderr)
+    print(t("log_details", path=display_path()), file=sys.stderr)
     return 1
 
 
@@ -822,7 +871,11 @@ def main():
     args = parser.parse_args()
     fmt_index = FORMAT_KEYS.index(args.format)
 
+    setup_logging()
     report = check_system_deps()
+    logger.info("start: ytdl-mac-basic %s, yt-dlp %s, %s", __version__, ytdlp_version(),
+                "; ".join(f"{d.name}={'ok' if d.ok else 'missing'} {d.detail}".strip()
+                          for d in report))
     if args.check:
         sys.exit(0 if print_deps_report(report) else 1)
     if not all_ok(report):

@@ -92,6 +92,8 @@ STRINGS = {
     "err_network": {"en": "Network problem: check your Internet connection and try again.",
                     "fr": "Problème de réseau : vérifie ta connexion Internet et réessaie."},
 
+    "log_details": {"en": "Details: {path}", "fr": "Détails : {path}"},
+
     # Units
     "units": {"en": ("B", "KB", "MB", "GB", "TB"), "fr": ("o", "Ko", "Mo", "Go", "To")},
 
