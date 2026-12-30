@@ -4,6 +4,8 @@
 
 Un téléchargeur YouTube minimaliste pour le terminal macOS, entièrement au clavier. On colle une URL, on choisit un format, on appuie sur Entrée.
 
+![Interface de ytdl-mac-basic pendant un téléchargement](docs/screenshots/interface-fr.webp)
+
 C'est volontairement une petite interface au-dessus de [yt-dlp](https://github.com/yt-dlp/yt-dlp) : quelques formats bien choisis et aucun réglage à apprendre. Pour tout usage avancé, comme les playlists, les sous-titres, les cookies ou d'autres sites, utilise directement yt-dlp.
 
 ## Fonctionnalités
