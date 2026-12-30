@@ -34,6 +34,7 @@ import time
 from dataclasses import dataclass, field
 
 from .deps import all_ok, check_system_deps, js_runtimes, print_deps_report, stale_ytdlp_hint
+from .errors import explain_error
 from .i18n import detect_language, set_language, t
 
 try:
@@ -549,9 +550,13 @@ def draw(stdscr, st: State):
         put(stdscr, y, 2 + bar_w, info)
         y += 1
         if job.error:
+            advice, update_helps = explain_error(job.error)
+            if advice:
+                put(stdscr, y, 2, "→ " + advice, color(2) | curses.A_BOLD)
+                y += 1
             put(stdscr, y, 2, job.error, color(1))
             y += 1
-            stale = stale_ytdlp_hint()
+            stale = stale_ytdlp_hint() if update_helps else None
             if stale:
                 put(stdscr, y, 2, "⚠ " + stale, color(2))
                 y += 1
@@ -775,7 +780,12 @@ def run_direct(url: str, fmt_index: int, out_dir: str) -> int:
         print(job.filepath or job.title)
         return 0
     print(f"{job.status} {job.error}".strip(), file=sys.stderr)
-    stale = None if job.cancelled else stale_ytdlp_hint()
+    if job.cancelled:
+        return 1
+    advice, update_helps = explain_error(job.error)
+    if advice:
+        print("→ " + advice, file=sys.stderr)
+    stale = stale_ytdlp_hint() if update_helps else None
     if stale:
         print("⚠ " + stale, file=sys.stderr)
     return 1

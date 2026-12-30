@@ -72,6 +72,26 @@ STRINGS = {
     "msg_clipboard": {"en": "URL from the clipboard — press Enter to download, or paste another one.",
                       "fr": "URL du presse-papiers — Entrée pour télécharger, ou colle une autre URL."},
 
+    # Advice for known errors
+    "err_age": {"en": "This video is age-restricted: it requires signing in, which this tool does not support (use yt-dlp with your cookies).",
+                "fr": "Vidéo soumise à une limite d'âge : il faut être connecté, ce que l'outil ne gère pas (utilise yt-dlp avec tes cookies)."},
+    "err_unavailable": {"en": "This video cannot be downloaded: it is private, removed, members-only or blocked in your country.",
+                        "fr": "Cette vidéo n'est pas téléchargeable : privée, supprimée, réservée aux membres ou bloquée dans ton pays."},
+    "err_bad_url": {"en": "This URL is not recognised: paste the address of a YouTube video.",
+                    "fr": "URL non reconnue : colle l'adresse d'une vidéo YouTube."},
+    "err_disk_full": {"en": "The disk is full: free some space or choose another folder.",
+                      "fr": "Le disque est plein : libère de la place ou choisis un autre dossier."},
+    "err_ffmpeg": {"en": "ffmpeg failed: run ytdl-mac-basic --check, then brew reinstall ffmpeg if needed.",
+                   "fr": "ffmpeg a échoué : lance ytdl-mac-basic --check, puis brew reinstall ffmpeg si besoin."},
+    "err_formats": {"en": "YouTube did not provide the video formats: the JavaScript runtime or an outdated yt-dlp is the likely cause. Run ytdl-mac-basic --check, then {cmd}",
+                    "fr": "YouTube n'a pas fourni les formats vidéo : le moteur JavaScript ou un yt-dlp trop ancien en est sans doute la cause. Lance ytdl-mac-basic --check, puis {cmd}"},
+    "err_bot": {"en": "YouTube is asking to confirm you are not a bot, usually after many downloads from your connection. Wait a while, or update yt-dlp: {cmd}",
+                "fr": "YouTube demande de confirmer que tu n'es pas un robot, en général après beaucoup de téléchargements depuis ta connexion. Patiente un moment, ou mets yt-dlp à jour : {cmd}"},
+    "err_forbidden": {"en": "YouTube refused the download (HTTP 403), which a yt-dlp update usually fixes: {cmd}",
+                      "fr": "YouTube a refusé le téléchargement (HTTP 403), ce qu'une mise à jour de yt-dlp corrige en général : {cmd}"},
+    "err_network": {"en": "Network problem: check your Internet connection and try again.",
+                    "fr": "Problème de réseau : vérifie ta connexion Internet et réessaie."},
+
     # Units
     "units": {"en": ("B", "KB", "MB", "GB", "TB"), "fr": ("o", "Ko", "Mo", "Go", "To")},
 
