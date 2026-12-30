@@ -2,23 +2,23 @@
 
 [English](README.md) | **Français**
 
-Un téléchargeur YouTube minimaliste pour le terminal macOS, entièrement au clavier. On colle une URL, on choisit un format, on appuie sur Entrée.
+Un petit téléchargeur YouTube pour le terminal macOS, qui s'utilise entièrement au clavier.
 
 ![Interface de ytdl-mac-basic pendant un téléchargement](docs/screenshots/interface-fr.webp)
 
-C'est volontairement une petite interface au-dessus de [yt-dlp](https://github.com/yt-dlp/yt-dlp) : quelques formats bien choisis et aucun réglage à apprendre. Pour tout usage avancé, comme les playlists, les sous-titres, les cookies ou d'autres sites, utilise directement yt-dlp.
+Il utilise [yt-dlp](https://github.com/yt-dlp/yt-dlp) avec quelques formats prédéfinis et n'a aucun réglage. Pour les playlists, les sous-titres, les cookies ou d'autres sites, utilisez directement yt-dlp.
 
 ## Fonctionnalités
 
-- Interface dans le terminal entièrement au clavier, avec barre de progression en direct (vitesse, temps restant)
-- Six formats : meilleure qualité, 1080p, 720p ou 480p en MP4, audio seul en MP3 ou M4A
-- Aperçu de chaque format avant de télécharger : résolution, taille par seconde et taille totale, calculées sur la vidéo elle-même dès qu'une URL est saisie (valeurs typiques sinon)
-- Titre, chaîne et durée de la vidéo affichés dès que l'URL est saisie, pour vérifier que c'est la bonne
-- URL préremplie quand un lien YouTube est déjà dans le presse-papiers
-- Ouverture du dossier de destination dans le Finder avec Ctrl-O
+- Interface entièrement au clavier, avec barre de progression (vitesse, temps restant)
+- Six formats : meilleure qualité, 1080p, 720p ou 480p en MP4, ou audio seul en MP3 ou M4A
+- Pour chaque format, la résolution, la taille par seconde et la taille totale de la vidéo (valeurs typiques tant qu'aucune URL n'est saisie)
+- Titre, chaîne et durée de la vidéo, affichés une fois l'URL saisie
+- URL préremplie si un lien YouTube est dans le presse-papiers
+- Ctrl-O ouvre le dossier de destination dans le Finder
 - Mode direct sans interface, pour les scripts
 - Interface en français ou en anglais, selon la langue du système
-- Vérification des dépendances système au démarrage, avec la commande pour installer ce qui manque
+- Vérification des dépendances au démarrage, avec la commande d'installation de ce qui manque
 
 ## Prérequis
 
@@ -28,14 +28,14 @@ C'est volontairement une petite interface au-dessus de [yt-dlp](https://github.c
 
 ### Dépendances système
 
-L'outil ne les installe jamais. Il vérifie au démarrage qu'elles se lancent vraiment, et s'arrête en donnant la commande d'installation s'il en manque une.
+L'outil ne les installe pas. Au démarrage, il vérifie que chacune se lance ; s'il en manque une, il s'arrête et affiche la commande pour l'installer.
 
 | Outil | Rôle | Installation |
 |---|---|---|
 | `ffmpeg` + `ffprobe` | fusion audio/vidéo, conversion MP3/M4A | `brew install ffmpeg` |
 | `deno` ≥ 2.3 ou `node` ≥ 22 | moteur JavaScript exigé par YouTube (l'un des deux suffit ; yt-dlp ignore les versions plus anciennes) | `brew install deno` |
 
-Pour tout vérifier d'un coup, dépendances Python et âge de yt-dlp compris :
+Pour vérifier toutes les dépendances, y compris la version de yt-dlp :
 
 ```sh
 ytdl-mac-basic --check
@@ -105,11 +105,13 @@ Les fichiers sont nommés `Titre [identifiant].ext`. Si l'URL pointe vers une vi
 
 ## Mise à jour
 
-YouTube change souvent, et yt-dlp suit avec des versions fréquentes. Si les téléchargements échouent, commence par mettre à jour. L'outil te le rappelle quand son yt-dlp a plus de deux mois et qu'un téléchargement échoue :
+yt-dlp doit être mis à jour souvent pour suivre les changements de YouTube. Si les téléchargements échouent, commencez par le mettre à jour :
 
 ```sh
 uv tool upgrade ytdl-mac-basic
 ```
+
+Quand un téléchargement échoue et que yt-dlp a plus de deux mois, l'outil propose cette commande.
 
 ## Désinstallation
 
@@ -119,7 +121,7 @@ uv tool uninstall ytdl-mac-basic
 
 ## Crédits
 
-ytdl-mac-basic est une fine couche au-dessus de ces projets, qui font le vrai travail :
+ytdl-mac-basic s'appuie sur :
 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) pour l'extraction et le téléchargement (Unlicense)
 - [FFmpeg](https://ffmpeg.org) pour la fusion et la conversion audio
@@ -128,7 +130,7 @@ ytdl-mac-basic est une fine couche au-dessus de ces projets, qui font le vrai tr
 
 ## Avertissement
 
-Cet outil est destiné à un usage personnel. Respecte les [conditions d'utilisation de YouTube](https://www.youtube.com/t/terms) et le droit d'auteur : ne télécharge que des vidéos que tu as le droit de télécharger.
+Cet outil est destiné à un usage personnel. Respectez les [conditions d'utilisation de YouTube](https://www.youtube.com/t/terms) et le droit d'auteur : ne téléchargez que des vidéos que vous avez le droit de télécharger.
 
 ## Licence
 

@@ -2,23 +2,23 @@
 
 **English** | [Français](README.fr.md)
 
-A minimal, keyboard-driven YouTube downloader for the macOS terminal. Paste a URL, pick a format, press Enter.
+A small YouTube downloader for the macOS terminal, used entirely from the keyboard.
 
 ![ytdl-mac-basic interface during a download](docs/screenshots/interface-en.webp)
 
-It is a deliberately small front end to [yt-dlp](https://github.com/yt-dlp/yt-dlp): a few sensible formats and no settings to learn. For anything more advanced, such as playlists, subtitles, cookies or other sites, use yt-dlp directly.
+It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) with a few preset formats and has no settings. For playlists, subtitles, cookies or other sites, use yt-dlp directly.
 
 ## Features
 
-- Terminal interface you drive entirely from the keyboard, with a live progress bar (speed, ETA)
-- Six formats: best quality, 1080p, 720p or 480p as MP4, audio only as MP3 or M4A
-- Shows what each format gives before you download: resolution, size per second and total size, measured on the video itself once a URL is entered (typical values otherwise)
-- Shows the video's title, channel and duration as soon as the URL is entered, to check it is the right one
-- Prefills the URL when a YouTube link is already in the clipboard
-- Opens the destination folder in Finder with Ctrl-O
+- Keyboard-only interface with a progress bar (speed, time left)
+- Six formats: best quality, 1080p, 720p or 480p in MP4, or audio only in MP3 or M4A
+- For each format, the resolution, size per second and total size of the video (typical values until a URL is entered)
+- Title, channel and duration of the video, shown once the URL is entered
+- URL prefilled when a YouTube link is in the clipboard
+- Ctrl-O opens the destination folder in Finder
 - Direct mode without the interface, for scripts
-- English or French interface, following the system language
-- Checks its system dependencies at startup and tells you how to install what is missing
+- English or French interface, depending on the system language
+- Dependency check at startup, with the install command for anything missing
 
 ## Requirements
 
@@ -28,14 +28,14 @@ It is a deliberately small front end to [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 ### System dependencies
 
-The tool never installs these. It checks that they actually run at startup, and stops with the install command if one is missing.
+The tool does not install them. At startup it checks that each one runs; if one is missing, it stops and prints the command to install it.
 
 | Tool | Role | Install |
 |---|---|---|
 | `ffmpeg` + `ffprobe` | merges audio and video, converts to MP3/M4A | `brew install ffmpeg` |
 | `deno` ≥ 2.3 or `node` ≥ 22 | JavaScript runtime YouTube requires (any one of them; older versions are ignored by yt-dlp) | `brew install deno` |
 
-Check everything at once, Python dependencies and yt-dlp's age included:
+To check all dependencies, including the yt-dlp version:
 
 ```sh
 ytdl-mac-basic --check
@@ -105,11 +105,13 @@ Files are named `Title [video id].ext`. When a URL points to a video inside a pl
 
 ## Updating
 
-YouTube changes often, and yt-dlp follows with frequent releases. If downloads start failing, update first. The tool reminds you when its yt-dlp is more than two months old and something fails:
+yt-dlp needs frequent updates to keep up with changes on YouTube's side. If downloads fail, update it first:
 
 ```sh
 uv tool upgrade ytdl-mac-basic
 ```
+
+When a download fails and yt-dlp is more than two months old, the tool suggests this command.
 
 ## Uninstall
 
@@ -119,7 +121,7 @@ uv tool uninstall ytdl-mac-basic
 
 ## Credits
 
-ytdl-mac-basic is a thin layer over these projects, which do the actual work:
+ytdl-mac-basic relies on:
 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) for extraction and download (Unlicense)
 - [FFmpeg](https://ffmpeg.org) for merging and audio conversion
