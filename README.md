@@ -97,6 +97,12 @@ ytdl-mac-basic <url> -d -f audio-mp3 -o ~/Music # download without the interface
 
 Files are named `Title [video id].ext`. When a URL points to a video inside a playlist, only that video is downloaded.
 
+## Troubleshooting
+
+- `ytdl-mac-basic --check` lists the system dependencies, their versions and what to install or update.
+- When a download fails, the interface explains known causes (outdated yt-dlp, JavaScript runtime, private video, network…) and shows the original error below.
+- Full errors and yt-dlp warnings are written to `~/Library/Logs/ytdl-mac-basic.log`, which you can also open with the Console app.
+
 ## Updating
 
 YouTube changes often, and yt-dlp follows with frequent releases. If downloads start failing, update first. The tool reminds you when its yt-dlp is more than two months old and something fails:

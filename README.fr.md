@@ -97,6 +97,12 @@ ytdl-mac-basic <url> -d -f audio-mp3 -o ~/Music # télécharge sans interface
 
 Les fichiers sont nommés `Titre [identifiant].ext`. Si l'URL pointe vers une vidéo d'une playlist, seule cette vidéo est téléchargée.
 
+## En cas de problème
+
+- `ytdl-mac-basic --check` liste les dépendances système, leurs versions et ce qu'il faut installer ou mettre à jour.
+- Quand un téléchargement échoue, l'interface explique les causes connues (yt-dlp trop ancien, moteur JavaScript, vidéo privée, réseau…) et affiche l'erreur d'origine en dessous.
+- Les erreurs complètes et les avertissements de yt-dlp sont écrits dans `~/Library/Logs/ytdl-mac-basic.log`, qu'on peut aussi ouvrir avec l'app Console.
+
 ## Mise à jour
 
 YouTube change souvent, et yt-dlp suit avec des versions fréquentes. Si les téléchargements échouent, commence par mettre à jour. L'outil te le rappelle quand son yt-dlp a plus de deux mois et qu'un téléchargement échoue :
