@@ -17,25 +17,25 @@ Le script ne les installe jamais. Au démarrage, il vérifie qu'elles **se lance
 Pour tout vérifier d'un coup :
 
 ```sh
-./ytdl-mac-basic.py --check
+ytdl-mac-basic --check
 ```
 
 ### Python : gérées automatiquement
 
-Elles sont déclarées dans le bloc `# /// script` en tête de `ytdl-mac-basic.py` (format PEP 723). Au premier lancement, `uv` les installe dans un environnement isolé, sans toucher au Python du système.
+Elles sont déclarées dans `pyproject.toml`. `uv tool install` les installe dans un environnement isolé, sans toucher au Python du système.
 
 | Paquet | Rôle |
 |---|---|
 | `yt-dlp[default]` | téléchargement YouTube (l'option `default` ajoute le solveur JavaScript `yt-dlp-ejs`) |
 
-Il faut lancer le script avec `./ytdl-mac-basic.py` ou `uv run --script ytdl-mac-basic.py`. Avec `python3 ytdl.py`, il ne trouvera pas yt-dlp et le dira.
+Installation depuis le dossier du projet : `uv tool install .` (ou `uv run ytdl-mac-basic` pour l'essayer sans l'installer).
 
 ## Utilisation
 
 ```sh
-./ytdl-mac-basic.py                      # interface (l'URL est préremplie si elle est dans le presse-papiers)
-./ytdl-mac-basic.py <url>                # interface, téléchargement lancé tout de suite
-./ytdl-mac-basic.py <url> -d -f audio-mp3 -o ~/Music   # sans interface
+ytdl-mac-basic                      # interface (l'URL est préremplie si elle est dans le presse-papiers)
+ytdl-mac-basic <url>                # interface, téléchargement lancé tout de suite
+ytdl-mac-basic <url> -d -f audio-mp3 -o ~/Music   # sans interface
 ```
 
 Formats : `best`, `1080`, `720`, `480`, `audio-mp3`, `audio-m4a`. Par défaut, les fichiers vont dans `~/Downloads`.
@@ -52,4 +52,4 @@ Formats : `best`, `1080`, `720`, `480`, `audio-mp3`, `audio-m4a`. Par défaut, l
 
 ## Quand YouTube casse le téléchargement
 
-yt-dlp doit souvent être mis à jour : `uv run --upgrade --script ytdl-mac-basic.py`.
+yt-dlp doit souvent être mis à jour : `uv tool upgrade ytdl-mac-basic`.

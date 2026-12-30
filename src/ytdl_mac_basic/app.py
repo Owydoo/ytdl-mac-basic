@@ -1,13 +1,8 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["yt-dlp[default]"]
-# ///
 """
 ytdl-mac-basic — Téléchargeur de vidéos YouTube navigable au clavier (usage personnel).
 
-Utilisation interactive :   ./ytdl-mac-basic.py            (ou ./ytdl-mac-basic.py <url>)
-Utilisation en ligne :      ./ytdl-mac-basic.py <url> --direct [--format audio-mp3] [-o ~/Movies]
+Utilisation interactive :   ytdl-mac-basic            (ou ytdl-mac-basic <url>)
+Utilisation en ligne :      ytdl-mac-basic <url> --direct [--format audio-mp3] [-o ~/Movies]
 
 Touches :
   ↑ / ↓ / Tab   changer de champ
@@ -19,8 +14,8 @@ Touches :
   Échap         annuler le téléchargement en cours / quitter
   Ctrl-C        quitter
 
-Dépendances (voir README.md, vérifiables avec ./ytdl-mac-basic.py --check) :
-  Python   yt-dlp[default]   installé automatiquement par uv (bloc « script » ci-dessus)
+Dépendances (voir README.md, vérifiables avec ytdl-mac-basic --check) :
+  Python   yt-dlp[default]   déclaré dans pyproject.toml, installé par uv
   Système  uv                exécute le script et gère les paquets Python
            ffmpeg + ffprobe  fusion audio/vidéo et conversion MP3/M4A
            deno ou node      moteur JavaScript exigé par YouTube
@@ -42,8 +37,8 @@ from dataclasses import dataclass, field
 try:
     import yt_dlp
 except ImportError:
-    sys.exit("yt-dlp introuvable : lance le script via uv (./ytdl-mac-basic.py ou "
-             "uv run --script ytdl-mac-basic.py), pas avec python3 directement.")
+    sys.exit("yt-dlp introuvable : installe l'outil avec uv (uv tool install .) "
+             "ou lance-le avec uv run ytdl-mac-basic.")
 
 # --------------------------------------------------------------------------- #
 #  Formats proposés

@@ -1,0 +1,34 @@
+[project]
+name = "ytdl-mac-basic"
+version = "0.1.0"
+description = "A minimal, keyboard-driven YouTube downloader for the macOS terminal, built on yt-dlp."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Owydoo", email = "36131543+Owydoo@users.noreply.github.com" },
+]
+requires-python = ">=3.10"
+dependencies = [
+    "yt-dlp[default]",
+]
+keywords = ["youtube", "yt-dlp", "downloader", "tui", "curses", "macos"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console :: Curses",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Video",
+]
+
+[project.urls]
+Homepage = "https://github.com/Owydoo/ytdl-mac-basic"
+Issues = "https://github.com/Owydoo/ytdl-mac-basic/issues"
+
+[project.scripts]
+ytdl-mac-basic = "ytdl_mac_basic.app:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"

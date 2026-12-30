@@ -12,3 +12,6 @@ dist/
 
 # macOS
 .DS_Store
+
+# uv (outil installé, pas d'environnement figé : yt-dlp doit rester à jour)
+uv.lock
